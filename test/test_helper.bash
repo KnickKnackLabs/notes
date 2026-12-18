@@ -65,7 +65,8 @@ rudi() {
     echo "NOTES_CALLER_PWD not set" >&2
     return 1
   fi
-  RUDI_CALLER_PWD="$NOTES_CALLER_PWD" command rudi "$@"
+  # Mise can put its own rudi ahead of a test's PATH override.
+  RUDI_CALLER_PWD="$NOTES_CALLER_PWD" command "${NOTES_TEST_RUDI:-rudi}" "$@"
 }
 export -f rudi
 

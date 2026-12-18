@@ -10,7 +10,7 @@ simple.
 ```text
 notes/
 ├── .github/workflows/ # Hosted macOS and Linux validation
-├── .mise/tasks/       # Public CLI commands and task-local orchestration
+├── tasks/             # Public CLI commands and task-local orchestration
 ├── assets/            # Public README artwork
 ├── hooks/             # Installed Git hook components and templates
 ├── lib/               # Shared Bash and Python domain logic
@@ -31,8 +31,8 @@ own files from `BASH_SOURCE`, and tests derive the repository from
 ```bash
 mise trust
 mise install
-mise run doctor
-mise run test
+mise run dev:doctor
+mise run dev:test
 ```
 
 Edit `README.tsx`, then regenerate and verify the checked-in Markdown with:
@@ -54,11 +54,11 @@ Tests call Notes through `mise run` so they exercise Usage parsing, declared
 tools, and the package-scoped `NOTES_CALLER_PWD` contract.
 
 ```bash
-mise run test                       # BATS and Python suites
-mise run test test/changes.bats     # run one BATS test file
-mise run test --filter suppression  # filter BATS test names
-mise run test test/python/test_audit.py
-mise run test --jobs 1              # serial BATS debugging
+mise run dev:test                         # BATS and Python suites
+mise run dev:test test/changes.bats       # run one BATS test file
+mise run dev:test --filter suppression    # filter BATS test names
+mise run dev:test test/python/test_audit.py
+mise run dev:test --jobs 1                # serial BATS debugging
 ```
 
 BATS owns option parsing, default-target selection, target expansion, and
@@ -91,8 +91,8 @@ correct if one stale entry can prevent valid entries from being reconciled.
 Before opening or updating a PR, run the checks that prove the touched surface:
 
 ```bash
-mise run doctor
-mise run test
+mise run dev:doctor
+mise run dev:test
 codebase lint "$PWD"
 readme build --check
 git diff --check

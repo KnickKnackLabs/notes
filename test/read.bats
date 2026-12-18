@@ -66,15 +66,59 @@ EOF
   cmp "$note" "$actual"
 }
 
-@test "read --json exposes parsed frontmatter and body" {
+assert_body_only_json() {
+  python3 - "$1" "$2" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+note, result = map(Path, sys.argv[1:])
+assert json.loads(result.read_text(encoding="utf-8")) == {
+    "path": str(note),
+    "frontmatter": {},
+    "frontmatter_present": False,
+    "body": note.read_text(encoding="utf-8"),
+    "diagnostics": [],
+}
+PY
+}
+
+@test "read --json returns plain Markdown entirely as body text" {
+  local note="$NOTES_CALLER_PWD/notes/plain.md"
+  local json="$BATS_TEST_TMPDIR/read.json"
+  printf '# Plain Note\n\nVisible body.\n' > "$note"
+
+  notes read notes/plain.md --json > "$json"
+
+  assert_body_only_json "$note" "$json"
+}
+
+@test "read --json treats unclosed frontmatter as body text" {
+  local note="$NOTES_CALLER_PWD/notes/malformed.md"
+  local json="$BATS_TEST_TMPDIR/read.json"
+  cat > "$note" <<'EOF'
+---
+title: Missing End
+# This is all still body text.
+EOF
+
+  notes read malformed --json > "$json"
+
+  assert_body_only_json "$note" "$json"
+}
+
+@test "read --json separates frontmatter and preserves HTML comments in the body" {
   local json="$BATS_TEST_TMPDIR/read.json"
   cat > "$NOTES_CALLER_PWD/notes/json.md" <<'EOF'
 ---
 title: JSON note
 tags:
   - testing
+  - parser
 ---
 # JSON note
+
+<!-- Keep this comment. -->
 EOF
 
   notes read json --json > "$json"
@@ -85,9 +129,9 @@ import os
 from pathlib import Path
 
 payload = json.loads(Path(os.environ["JSON_PATH"]).read_text(encoding="utf-8"))
-assert payload["frontmatter"] == {"title": "JSON note", "tags": ["testing"]}
+assert payload["frontmatter"] == {"title": "JSON note", "tags": ["testing", "parser"]}
 assert payload["frontmatter_present"] is True
-assert payload["body"] == "# JSON note\n"
+assert payload["body"] == "# JSON note\n\n<!-- Keep this comment. -->\n"
 assert payload["diagnostics"] == []
 PY
 }
@@ -104,6 +148,25 @@ PY
   run notes read entry --dir journal
   [ "$status" -eq 0 ]
   [ "$output" = "absolute body" ]
+}
+
+@test "read resolves a title case-insensitively" {
+  notes new --slug beta --title "Beta Note" --body "Title lookup"
+
+  run notes read "beta note"
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Title lookup"* ]]
+}
+
+@test "read rejects ambiguous titles" {
+  notes new --slug alpha --title "Shared Title"
+  notes new --slug beta --title "Shared Title"
+
+  run notes read "Shared Title"
+
+  [ "$status" -ne 0 ]
+  [ "${lines[0]}" = "Error: Ambiguous note title: Shared Title" ]
 }
 
 @test "read reports a missing note" {
@@ -133,6 +196,6 @@ PY
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"git-crypt is locked"* ]]
-  [[ "$output" == *"notes unlock"* ]]
+  [[ "$output" == *"notes repo unlock"* ]]
   [[ "$output" != *"unreadable"* ]]
 }

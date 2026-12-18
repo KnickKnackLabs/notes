@@ -45,7 +45,7 @@ SH
 }
 
 @test "doctor passes with green lints and treats the local hook as optional" {
-  run notes doctor
+  run notes dev:doctor
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"✓ README - README.md matches README.tsx"* ]]
@@ -60,7 +60,7 @@ SH
   export MOCK_README_STATUS=1
   export MOCK_README_OUTPUT="README.md differs from generated output"
 
-  run notes doctor
+  run notes dev:doctor
 
   [ "$status" -eq 1 ]
   [[ "$output" == *"✗ README - README.md is stale; run readme build"* ]]
@@ -71,7 +71,7 @@ SH
   export MOCK_LINT_STATUS=1
   export MOCK_LINT_OUTPUT="lint failed at example.sh:7"
 
-  run notes doctor
+  run notes dev:doctor
 
   [ "$status" -eq 1 ]
   [[ "$output" == *"✗ codebase - configured convention lints failed"* ]]
@@ -81,7 +81,7 @@ SH
 @test "doctor fails clearly when the README generator is unavailable" {
   export README_COMMAND="$mock_dir/missing-readme"
 
-  run notes doctor
+  run notes dev:doctor
 
   [ "$status" -eq 1 ]
   [[ "$output" == *"✗ README - readme command not found; run mise install"* ]]
@@ -90,7 +90,7 @@ SH
 @test "doctor fails clearly when the declared checker is unavailable" {
   export CODEBASE_COMMAND="$mock_dir/missing-codebase"
 
-  run notes doctor
+  run notes dev:doctor
 
   [ "$status" -eq 1 ]
   [[ "$output" == *"✗ codebase - codebase command not found; run mise install"* ]]

@@ -131,7 +131,7 @@ SH
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"pre-commit hooks are missing or stale"* ]]
-  [[ "$output" == *"notes install-hooks --yes"* ]]
+  [[ "$output" == *"notes hooks install --yes"* ]]
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
   [ -z "$output" ]
 }
@@ -165,7 +165,7 @@ HOOK
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
   [ -z "$output" ]
 
-  notes install-hooks --yes
+  notes hooks:install --yes
   run notes stage alpha.md
   [ "$status" -eq 0 ]
   git -C "$NOTES_CALLER_PWD" commit -q -m "repaired dispatcher"
@@ -184,7 +184,7 @@ HOOK
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
   [ -z "$output" ]
 
-  notes install-hooks --yes
+  notes hooks:install --yes
   [ -x "$NOTES_CALLER_PWD/.active-hooks/pre-commit" ]
   run notes stage alpha.md
   [ "$status" -eq 0 ]
@@ -355,7 +355,7 @@ SH
   [ "$status" -ne 0 ]
   [[ "$output" == *"incomplete deobfuscation"* ]]
   [[ "$output" == *"alpha.md"* ]]
-  [[ "$output" == *"notes deobfuscate"* ]]
+  [[ "$output" == *"notes names deobfuscate"* ]]
   [[ "$output" == *"notes changes alpha.md"* ]]
 
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
@@ -460,7 +460,7 @@ SH
   record_deobfuscation_state_for_manifest
   delete_manifest_entry_from_head "beta.md" > /dev/null
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"removed stale readable: beta.md"* ]]
   [ ! -f "$NOTES_CALLER_PWD/notes/beta.md" ]
@@ -481,7 +481,7 @@ SH
 
   delete_manifest_entry_from_head "beta.md" > /dev/null
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"removed stale readable: beta.md"* ]]
   [ ! -f "$NOTES_CALLER_PWD/notes/beta.md" ]
@@ -496,7 +496,7 @@ SH
   echo "local edit" >> "$NOTES_CALLER_PWD/notes/beta.md"
   delete_manifest_entry_from_head "beta.md" > /dev/null
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"quarantined stale readable note: beta.md"* ]]
   [ ! -f "$NOTES_CALLER_PWD/notes/beta.md" ]
@@ -516,7 +516,7 @@ SH
   git -C "$NOTES_CALLER_PWD" update-index --no-assume-unchanged "notes/$beta_id" 2>/dev/null || true
   git -C "$NOTES_CALLER_PWD" checkout -- "notes/$beta_id"
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"removed stale readable: beta.md"* ]]
   [ ! -f "$NOTES_CALLER_PWD/notes/beta.md" ]

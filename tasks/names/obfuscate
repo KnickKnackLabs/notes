@@ -3,7 +3,7 @@
 #USAGE flag "--dir <dir>" default="notes" help="Notes directory relative to repo root"
 #USAGE flag "--dry-run" default=#false help="Show what would be renamed without doing it"
 #USAGE arg "[files]" var=#true default="" help="Specific files to obfuscate (relative to notes dir). Omit for all."
-#USAGE example "notes obfuscate --dry-run" header="Preview all filename obfuscation"
+#USAGE example "notes names obfuscate --dry-run" header="Preview all filename obfuscation"
 set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/common.sh"

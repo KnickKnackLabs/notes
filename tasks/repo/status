@@ -2,7 +2,7 @@
 #MISE description="Show encryption and obfuscation status"
 #USAGE flag "--json" default=#false help="Output as JSON"
 #USAGE flag "--dir <dir>" default="notes" help="Notes directory name (default: notes)"
-#USAGE example "notes status --json" header="Show managed state as JSON"
+#USAGE example "notes repo status --json" header="Show managed state as JSON"
 set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/common.sh"
@@ -193,7 +193,7 @@ else
   if [ "$enc_status" = "locked" ]; then
     echo "Obfuscation: unknown (repo is locked)"
     echo ""
-    echo "Run 'notes unlock' to decrypt files and see obfuscation status."
+    echo "Run 'notes repo unlock' to decrypt files and see obfuscation status."
   else
     echo "Obfuscation: $obf_status ($total_notes notes)"
     if [ "$incomplete_conflicts" -gt 0 ]; then
@@ -203,7 +203,7 @@ else
         [ -z "$conflict_id" ] && continue
         echo "  $conflict_relpath (also present as $NOTES_DIR/$conflict_id)"
       done <<< "$incomplete_deobfuscation"
-      echo "Run 'notes deobfuscate' after resolving local edits; use 'notes changes <file>' to inspect."
+      echo "Run 'notes names deobfuscate' after resolving local edits; use 'notes changes <file>' to inspect."
     fi
     if [ "$obf_status" = "deobfuscated" ]; then
       if [ "$changes_total" -gt 0 ]; then

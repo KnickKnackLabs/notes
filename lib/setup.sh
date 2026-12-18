@@ -73,7 +73,7 @@ require_tracked_plaintext_setup_ready() {
   while IFS= read -r -d '' tracked_path; do
     if [ ! -f "$repo/$tracked_path" ] || [ -L "$repo/$tracked_path" ]; then
       echo "Error: tracked plaintext note is not available as a regular worktree file: $tracked_path" >&2
-      echo "Materialize all tracked plaintext notes (for example, expand or disable sparse checkout), then rerun notes setup." >&2
+      echo "Materialize all tracked plaintext notes (for example, expand or disable sparse checkout), then rerun notes repo setup." >&2
       return 1
     fi
   done < "$tracked_snapshot"
@@ -87,14 +87,14 @@ require_tracked_plaintext_setup_ready() {
   if [ -s "$status_snapshot" ]; then
     rm -f "$status_snapshot"
     echo "Error: tracked plaintext note onboarding requires a clean worktree." >&2
-    echo "Commit or preserve current changes, then rerun notes setup." >&2
+    echo "Commit or preserve current changes, then rerun notes repo setup." >&2
     return 1
   fi
   rm -f "$status_snapshot"
 
   if $initialized && ! encryption_unlocked && ! $unlock_requested; then
     echo "Error: tracked plaintext note onboarding requires git-crypt to be unlocked before setup changes the worktree." >&2
-    echo "Rerun with: notes setup --yes --unlock" >&2
+    echo "Rerun with: notes repo setup --yes --unlock" >&2
     return 1
   fi
 }

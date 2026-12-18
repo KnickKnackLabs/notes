@@ -94,7 +94,7 @@ verify_encrypted_paths() {
     echo "ERROR: Staged files should be encrypted but are plaintext:" >&2
     printf '  %s\n' "${bad_files[@]}" >&2
     echo "" >&2
-    echo "Run 'notes unlock' if git-crypt is locked, then re-stage." >&2
+    echo "Run 'notes repo unlock' if git-crypt is locked, then re-stage." >&2
     return 1
   fi
 

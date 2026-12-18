@@ -14,7 +14,7 @@ setup() {
 
 @test "hosted tests provision git-crypt through Notes' declared owner" {
   install_line=$(grep -nF 'run: rudi install' "$workflow" | cut -d: -f1)
-  test_line=$(grep -nF 'run: mise run test' "$workflow" | cut -d: -f1)
+  test_line=$(grep -nF 'run: mise run dev:test' "$workflow" | cut -d: -f1)
 
   [ -n "$install_line" ]
   [ -n "$test_line" ]

@@ -68,7 +68,7 @@ if [ -f "$NOTES_ROOT/.manifest" ]; then
       # Run the notes package version that installed this hook, not whichever
       # `notes` command happens to appear first on PATH.
       # Pass only the staged unobfuscated files.
-      run_notes obfuscate "${unobfuscated[@]}" >&2
+      run_notes names:obfuscate "${unobfuscated[@]}" >&2
 
       # Auto mode must prove the index no longer contains readable note paths.
       # A staged file can be absent from the working tree and therefore cannot
@@ -88,7 +88,7 @@ if [ -f "$NOTES_ROOT/.manifest" ]; then
       echo "ERROR: Staged notes have non-obfuscated filenames:" >&2
       printf '  %s\n' "${unobfuscated[@]}" >&2
       echo "" >&2
-      echo "Run 'notes obfuscate' first, then re-stage." >&2
+      echo "Run 'notes names obfuscate' first, then re-stage." >&2
       exit 1
     fi
   fi

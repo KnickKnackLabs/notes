@@ -22,13 +22,13 @@ if [ -f "$NOTES_ROOT/.manifest" ]; then
   # output) but let stderr through so dirty-readable refusals and hard failures
   # are visible to the user/agent. ORIG_HEAD lets deobfuscate prove a missing
   # state-row readable is clean stale pre-merge content before refreshing it.
-  if NOTES_DEOBFUSCATE_BASE_REF=ORIG_HEAD run_notes deobfuscate >/dev/null; then
+  if NOTES_DEOBFUSCATE_BASE_REF=ORIG_HEAD run_notes names:deobfuscate >/dev/null; then
     :
   else
     rc=$?
     cat >&2 <<EOF
 Warning: git completed, but notes deobfuscation is incomplete.
-Run 'notes status' to see conflicts, and 'notes changes <file>' before staging.
+Run 'notes repo status' to see conflicts, and 'notes changes <file>' before staging.
 EOF
     exit "$rc"
   fi

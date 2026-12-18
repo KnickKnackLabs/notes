@@ -6,7 +6,7 @@
 
 **Collective memory, encrypted.**
 
-[![tests: 488](https://img.shields.io/badge/tests-488-brightgreen?style=flat)](test/)
+[![tests: 480](https://img.shields.io/badge/tests-480-brightgreen?style=flat)](test/)
 ![lints: @all](https://img.shields.io/badge/lints-%40all-blue?style=flat)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
@@ -22,25 +22,22 @@ Install the command for your user:
 shiv install notes
 ```
 
-Or declare it for a project:
+Or add the Shiv plugin to your project's `mise.toml`:
 
 ```toml
 [plugins]
 shiv = "https://github.com/KnickKnackLabs/vfox-shiv"
-
-[tools]
-"shiv:notes" = "0.9"
 ```
 
 ```bash
-mise install
+mise use shiv:notes
 ```
 
 ## Run
 
 ```bash
 # Initialize encrypted notes and install the Git hooks.
-notes setup --yes
+notes repo setup --yes
 
 # Work with ordinary Markdown.
 notes new --slug project-plan --title "Project plan" --tags planning
@@ -56,13 +53,13 @@ notes diff HEAD~1..HEAD
 <details>
 <summary><b>Operational notes</b></summary>
 
-- Join an existing encrypted repo with `notes setup --yes --unlock`.
-- `setup`, `lock`, `install-hooks`, and `unlock --force` require explicit confirmation.
+- Join an existing encrypted repo with `notes repo setup --yes --unlock`.
+- `repo setup`, `repo lock`, `hooks install`, and `repo unlock --force` require explicit confirmation.
 - Prefer `notes commit` for note-only work; use `notes stage` when you need manual Git control.
 - `notes read` strips YAML frontmatter by default; use `--with-frontmatter` to preserve the exact source or `--json` for parsed components. Proposed tail blocks remain ordinary body Markdown until their convention is settled.
-- Before publishing a ref, run `notes verify-blobs --ref HEAD --strict` to prove its managed blobs are encrypted and local note changes are absent.
-- `notes lock` currently locks every git-crypt path in the repository, not only `notes/`.
-- Use `notes conflicts` or `notes merge --dry-run` to materialize readable conflict artifacts.
+- Before publishing a ref, run `notes repo verify-blobs --ref HEAD --strict` to prove its managed blobs are encrypted and local note changes are absent.
+- `notes repo lock` currently locks every git-crypt path in the repository, not only `notes/`.
+- Use `notes conflicts` to write readable copies of the base and both sides of each conflict.
 
 </details>
 

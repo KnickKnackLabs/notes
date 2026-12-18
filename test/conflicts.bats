@@ -194,32 +194,10 @@ create_conflicted_gitcrypt_header_repo() {
   [[ "$output" == *"No note content conflicts."* ]]
 }
 
-@test "notes merge --dry-run delegates to readable conflict artifacts" {
-  create_conflicted_note_repo
-  local out_dir="$BATS_TEST_TMPDIR/merge-dry-run-artifacts"
-
-  run notes merge --dry-run --out "$out_dir"
-
-  [ "$status" -eq 0 ]
-  [[ "$output" == *"Unmerged note content conflicts: 1"* ]]
-  [ -f "$out_dir/conflicts/alpha.md/base.md" ]
-  grep -q '^main$' "$out_dir/conflicts/alpha.md/ours.md"
-  grep -q '^feature$' "$out_dir/conflicts/alpha.md/theirs.md"
-}
-
-@test "notes merge refuses apply mode for the first slice" {
+@test "notes repo status reports unmerged note content conflicts" {
   create_conflicted_note_repo
 
-  run notes merge
-
-  [ "$status" -ne 0 ]
-  [[ "$output" == *"Error: notes merge currently only supports --dry-run."* ]]
-}
-
-@test "notes status reports unmerged note content conflicts" {
-  create_conflicted_note_repo
-
-  run notes status
+  run notes repo:status
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"Unmerged note content conflicts: 1"* ]]
@@ -227,7 +205,7 @@ create_conflicted_gitcrypt_header_repo() {
   [[ "$output" == *"notes conflicts --out"* ]]
 }
 
-@test "notes status still reports conflicts with unsafe manifest mappings" {
+@test "notes repo status still reports conflicts with unsafe manifest mappings" {
   printf 'aaaaaaaa\t../alpha.md\n' > "$NOTES_CALLER_PWD/notes/.manifest"
   printf '# Alpha\nbase\n' > "$NOTES_CALLER_PWD/notes/aaaaaaaa"
   commit_all "base unsafe path"
@@ -243,14 +221,14 @@ create_conflicted_gitcrypt_header_repo() {
   run git -C "$NOTES_CALLER_PWD" merge feature
   [ "$status" -ne 0 ]
 
-  run notes status
+  run notes repo:status
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"Unmerged note content conflicts: 1"* ]]
   [[ "$output" == *"notes/aaaaaaaa (readable name unavailable)"* ]]
 }
 
-@test "notes status still reports conflicts with ambiguous manifest mappings" {
+@test "notes repo status still reports conflicts with ambiguous manifest mappings" {
   printf 'aaaaaaaa\talpha.md\naaaaaaaa\tbeta.md\n' > "$NOTES_CALLER_PWD/notes/.manifest"
   printf '# Alpha\nbase\n' > "$NOTES_CALLER_PWD/notes/aaaaaaaa"
   commit_all "base ambiguous path"
@@ -266,16 +244,16 @@ create_conflicted_gitcrypt_header_repo() {
   run git -C "$NOTES_CALLER_PWD" merge feature
   [ "$status" -ne 0 ]
 
-  run notes status --json
+  run notes repo:status --json
 
   [ "$status" -eq 0 ]
   echo "$output" | jq -e '.unmerged_content_conflicts.conflicts == 1'
 }
 
-@test "notes status --json counts unmerged note content conflicts" {
+@test "notes repo status --json counts unmerged note content conflicts" {
   create_conflicted_note_repo
 
-  run notes status --json
+  run notes repo:status --json
 
   [ "$status" -eq 0 ]
   echo "$output" | jq -e '.unmerged_content_conflicts.conflicts == 1'
@@ -303,7 +281,7 @@ SH
   [ "$status" -ne 0 ]
   [[ "$output" == *"unmerged path inspection failed"* ]]
 
-  PATH="$mock_bin:$PATH" REAL_GIT="$real_git" run notes status --json
+  PATH="$mock_bin:$PATH" REAL_GIT="$real_git" run notes repo:status --json
   [ "$status" -ne 0 ]
   [[ "$output" == *"failed to inspect unmerged note conflicts"* ]]
 }

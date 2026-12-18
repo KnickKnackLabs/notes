@@ -20,10 +20,10 @@ setup() {
 # Obfuscation hook installation and commit-cycle behavior
 
 @test "install-hooks no-ops for uninitialized plain notes directories" {
-  run notes install-hooks --yes
+  run notes hooks:install --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"No notes manifest found"* ]]
-  [[ "$output" == *"notes setup --yes"* ]]
+  [[ "$output" == *"notes repo setup --yes"* ]]
 
   [ ! -e "$NOTES_CALLER_PWD/.gitattributes" ]
   [ ! -e "$NOTES_CALLER_PWD/.git/hooks/pre-commit" ]
@@ -33,9 +33,9 @@ setup() {
 
 
 @test "install-hooks refuses without confirmation in headless context" {
-  notes obfuscate
+  notes names:obfuscate
 
-  run without_confirmation "$BATS_TEST_TMPDIR/missing-tty" notes install-hooks
+  run without_confirmation "$BATS_TEST_TMPDIR/missing-tty" notes hooks:install
 
   [ "$status" -eq 2 ]
   [[ "$output" == *"confirmation required"* ]]
@@ -48,9 +48,9 @@ setup() {
 
 
 @test "install-hooks --yes proceeds with hook installation" {
-  notes obfuscate
+  notes names:obfuscate
 
-  run notes install-hooks --yes
+  run notes hooks:install --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"Installed hooks"* ]]
 
@@ -61,8 +61,8 @@ setup() {
 
 
 @test "install-hooks installs pre-commit hooks" {
-  notes obfuscate
-  notes install-hooks --yes
+  notes names:obfuscate
+  notes hooks:install --yes
 
   [ -x "$NOTES_CALLER_PWD/.git/hooks/pre-commit" ]
   grep -q "Generic hook dispatcher" "$NOTES_CALLER_PWD/.git/hooks/pre-commit"
@@ -87,7 +87,7 @@ setup() {
   git -C "$NOTES_CALLER_PWD" add .gitattributes
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "enable encryption"
 
-  notes install-hooks --yes
+  notes hooks:install --yes
 
   local blob
   blob=$(printf 'aaa00001\talpha.md\n' | git -C "$NOTES_CALLER_PWD" hash-object -w --stdin)
@@ -133,11 +133,11 @@ EOF
 
 
 @test "pre-commit hook rejects un-obfuscated files in guard mode" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "setup"
 
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "obfuscated"
 
@@ -152,7 +152,7 @@ EOF
 
 
 @test "multi-file obfuscation guard uses one planner without per-file classifiers" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "setup"
 
@@ -199,7 +199,7 @@ SH
 
 
 @test "obfuscation hook fails closed when staged-path inspection fails" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "setup"
 
@@ -231,7 +231,7 @@ SH
 
 
 @test "auto hook fails closed when a staged readable file is missing from disk" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "setup"
 
@@ -249,11 +249,11 @@ SH
 
 
 @test "pre-commit hook allows obfuscated files" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "setup"
 
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
 
   run git -C "$NOTES_CALLER_PWD" commit -m "should succeed"
@@ -262,11 +262,11 @@ SH
 
 
 @test "pre-commit hook rejects staged renames in guard mode" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "setup"
 
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit --no-verify -q -m "obfuscated"
 
@@ -287,13 +287,13 @@ SH
 
 @test "pre-commit hook auto-obfuscates by default" {
   # Obfuscate and commit the obfuscated state
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
   # Deobfuscate + install hooks explicitly
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
 
   # Add a new deobfuscated file + stage everything
   echo -e "---\ntitle: Sneaky\n---\n# Sneaky" > "$NOTES_CALLER_PWD/notes/sneaky.md"
@@ -317,15 +317,15 @@ SH
 
 
 @test "auto hook stages a managed opaque path marked skip-worktree" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(awk -F '\t' '$2 == "alpha.md" { print $1 }' \
     "$NOTES_CALLER_PWD/notes/.manifest")
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
   git -C "$NOTES_CALLER_PWD" update-index \
     --no-assume-unchanged "notes/$alpha_id"
   git -C "$NOTES_CALLER_PWD" update-index \
@@ -347,12 +347,12 @@ SH
 }
 
 @test "installed hooks run notes from installer, not PATH" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
   git -C "$NOTES_CALLER_PWD" add .gitattributes
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "install hook attributes"
 
@@ -376,8 +376,8 @@ EOT
 
 
 @test "install-hooks installs post-commit deobfuscation hook" {
-  notes obfuscate
-  notes install-hooks --yes
+  notes names:obfuscate
+  notes hooks:install --yes
 
   [ -x "$NOTES_CALLER_PWD/.git/hooks/post-commit" ]
   grep -q "Generic hook dispatcher" "$NOTES_CALLER_PWD/.git/hooks/post-commit"
@@ -388,13 +388,13 @@ EOT
 
 @test "post-commit hook deobfuscates working tree after commit" {
   # Obfuscate and commit initial state
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
   # Deobfuscate + install hooks explicitly
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
 
   # Add a new file and commit — hooks should handle the round-trip
   echo -e "---\ntitle: New Note\n---\n# New" > "$NOTES_CALLER_PWD/notes/new-note.md"
@@ -416,12 +416,12 @@ EOT
 
 
 @test "post-commit hook preserves file content after round-trip" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
 
   echo -e "---\ntitle: Fresh\n---\n# Fresh content" > "$NOTES_CALLER_PWD/notes/fresh.md"
   git -C "$NOTES_CALLER_PWD" add notes/fresh.md
@@ -435,7 +435,7 @@ EOT
 
 @test "post-commit hook is no-op when files are not obfuscated" {
   # Install hooks — no manifest exists, so hooks should be no-ops
-  notes install-hooks --yes
+  notes hooks:install --yes
 
   # Commit should succeed even though post-commit hook exists
   echo "change" >> "$NOTES_CALLER_PWD/notes/alpha.md"
@@ -446,7 +446,7 @@ EOT
 
 
 @test "pre-commit hook allows commits when no manifest exists" {
-  notes setup --yes
+  notes repo:setup --yes
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "setup"
 
@@ -460,11 +460,11 @@ EOT
 
 @test "full commit cycle: deobfuscated working tree stays clean" {
   # Set up obfuscated repo with hooks
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
 
   # Edit a file and commit via hooks
   echo "edited" >> "$NOTES_CALLER_PWD/notes/alpha.md"
@@ -489,7 +489,7 @@ EOT
 
 
 @test "post-commit hook preserves valid manifest order during scoped obfuscation" {
-  notes obfuscate
+  notes names:obfuscate
 
   local alpha_id beta_id gamma_id
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
@@ -504,8 +504,8 @@ EOT
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated unsorted manifest"
 
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
   git -C "$NOTES_CALLER_PWD" add .gitattributes
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "install hook attributes"
   [ -z "$(git -C "$NOTES_CALLER_PWD" status --short)" ]
@@ -520,8 +520,8 @@ EOT
 
 
 @test "install-hooks installs post-merge deobfuscation hook" {
-  notes obfuscate
-  notes install-hooks --yes
+  notes names:obfuscate
+  notes hooks:install --yes
 
   [ -x "$NOTES_CALLER_PWD/.git/hooks/post-merge" ]
   grep -q "Generic hook dispatcher" "$NOTES_CALLER_PWD/.git/hooks/post-merge"
@@ -533,11 +533,11 @@ EOT
 
 @test "pre-commit hook only obfuscates staged files" {
   # Set up: obfuscate, commit, then deobfuscate + install hooks
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
   # Working tree: readable names. Index: obfuscated names matching HEAD.
 
   # Edit one file, stage only that one

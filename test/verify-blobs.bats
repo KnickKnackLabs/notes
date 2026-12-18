@@ -34,7 +34,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "all encrypted"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }
@@ -47,7 +47,7 @@ SH
   git -C "$NOTES_CALLER_PWD" commit -q -m "all encrypted"
   setup_failing_ref_tree_enumeration_overlay
 
-  PATH="$FAILING_GIT_BIN:$PATH" run notes verify-blobs
+  PATH="$FAILING_GIT_BIN:$PATH" run notes repo:verify-blobs
 
   [ "$status" -eq 73 ]
   [[ "$output" == *"failed to enumerate note blobs"* ]]
@@ -61,7 +61,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "large encrypted blob"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }
@@ -73,7 +73,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "plaintext manifest"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "not encrypted"
   echo "$output" | grep -q ".manifest"
@@ -86,7 +86,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "false magic"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q ".manifest"
   echo "$output" | grep -q "aaa00001"
@@ -101,7 +101,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "mixed encryption"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "bbb00002"
   echo "$output" | grep -q "not encrypted"
@@ -115,7 +115,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "tracked readable"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "tracked readable note"
   echo "$output" | grep -q "status.md"
@@ -140,13 +140,13 @@ SH
   git -C "$NOTES_CALLER_PWD" reset --hard HEAD~1 2>/dev/null
 
   # HEAD is clean but before-plaintext ref has an extra plaintext blob
-  run notes verify-blobs --ref before-plaintext
+  run notes repo:verify-blobs --ref before-plaintext
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }
 
 @test "verify-blobs: nonexistent ref fails" {
-  run notes verify-blobs --ref nonexistent
+  run notes repo:verify-blobs --ref nonexistent
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "does not exist"
 }
@@ -156,7 +156,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "no notes"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "not found"
 }
@@ -170,7 +170,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "custom dir"
 
-  run notes verify-blobs --dir mynotes
+  run notes repo:verify-blobs --dir mynotes
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }
@@ -182,7 +182,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "space dir"
 
-  run notes verify-blobs --dir "my notes"
+  run notes repo:verify-blobs --dir "my notes"
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }
@@ -194,7 +194,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "empty notes"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "not encrypted"
 }
@@ -208,7 +208,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "nested notes"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }
@@ -222,7 +222,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "nested plaintext"
 
-  run notes verify-blobs
+  run notes repo:verify-blobs
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "b002"
   echo "$output" | grep -q "not encrypted"
@@ -241,7 +241,7 @@ SH
   # Create a new file not in the manifest so notes changes detects it
   echo "untracked new file" > "$NOTES_CALLER_PWD/notes/untracked.md"
 
-  run notes verify-blobs --strict
+  run notes repo:verify-blobs --strict
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "strict"
 }
@@ -256,7 +256,7 @@ SH
   echo -e "a001\tnote.md" > "$NOTES_CALLER_PWD/mynotes/.manifest"
   echo "dirty custom note" > "$NOTES_CALLER_PWD/mynotes/dirty.md"
 
-  run notes verify-blobs --dir mynotes --strict
+  run notes repo:verify-blobs --dir mynotes --strict
   [ "$status" -eq 1 ]
   echo "$output" | grep -q "dirty.md"
 }
@@ -273,7 +273,7 @@ SH
   echo -e "a001\tnote.md" > "$NOTES_CALLER_PWD/notes/.manifest"
   # No extra files; working tree has the same tracked content as HEAD
 
-  run notes verify-blobs --strict
+  run notes repo:verify-blobs --strict
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "OK"
 }

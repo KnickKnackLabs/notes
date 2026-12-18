@@ -52,7 +52,7 @@ SH
   run notes changes --summary
   [ "$status" -ne 0 ]
   [[ "$output" == *"git-crypt is locked"* ]]
-  [[ "$output" == *"notes unlock"* ]]
+  [[ "$output" == *"notes repo unlock"* ]]
   [[ "$output" != *"aaaaaaaa"* ]]
 
   # A keyless clone can report initialized=false even though the encrypted
@@ -345,7 +345,7 @@ SH
   [ "$status" -eq 0 ]
   [[ "$output" == *"alpha.md"* ]]
 
-  PATH="$FAILING_FIND_BIN:$PATH" run notes status --json
+  PATH="$FAILING_FIND_BIN:$PATH" run notes repo:status --json
   [ "$status" -ne 0 ]
   [[ "$output" == *"failed to inspect note changes"* ]]
 }
@@ -360,7 +360,7 @@ SH
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
   [ -z "$output" ]
 
-  PATH="$FAILING_GIT_BIN:$PATH" run notes status --json
+  PATH="$FAILING_GIT_BIN:$PATH" run notes repo:status --json
   [ "$status" -ne 0 ]
   [[ "$output" == *"failed to inspect double-tracked note paths"* ]]
 }
@@ -378,7 +378,7 @@ SH
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
   [ -z "$output" ]
 
-  PATH="$FAILING_CMP_BIN:$PATH" run notes status --json
+  PATH="$FAILING_CMP_BIN:$PATH" run notes repo:status --json
   [ "$status" -eq 73 ]
   [[ "$output" == *"failed to inspect dual-present note paths"* ]]
 }

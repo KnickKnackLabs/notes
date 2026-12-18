@@ -102,7 +102,7 @@ COMMON_SRC="source '$REPO_DIR/lib/common.sh'"
   [ "$flag" = "H" ]
 }
 
-# --- notes status with assume-unchanged manifest ---
+# --- notes repo status with assume-unchanged manifest ---
 
 @test "status shows assume-unchanged warning when diverged from HEAD" {
   echo -e "abc12345\talpha.md" > "$TARGET_DIR/notes/.manifest"
@@ -206,7 +206,7 @@ COMMON_SRC="source '$REPO_DIR/lib/common.sh'"
   git -C "$TARGET_DIR" commit -q -m "init"
   git -C "$TARGET_DIR" update-index --assume-unchanged notes/.manifest
 
-  run notes status
+  run notes repo:status
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "Manifest note"
   echo "$output" | grep -q "assume-unchanged (matches HEAD)"

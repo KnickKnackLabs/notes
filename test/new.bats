@@ -19,7 +19,7 @@ setup() {
 @test "new sets tags and dates" {
   notes new -- --slug beta --title "Beta" --tags "a, b" --created "2026-01-01" --updated "2026-03-20"
 
-  run notes parse beta
+  run notes read beta --json
   [ "$status" -eq 0 ]
   PARSED_NOTE="$output" python3 - <<'PY'
 import json
@@ -35,7 +35,7 @@ PY
 @test "new appends body text" {
   notes new -- --slug with-body --title "Body Note" --body "Some content here."
 
-  run notes parse with-body
+  run notes read with-body --json
   [ "$status" -eq 0 ]
   PARSED_NOTE="$output" python3 - <<'PY'
 import json
@@ -57,7 +57,7 @@ PY
   notes new -- --slug today-note --title "Today"
   today=$(date +%Y-%m-%d)
 
-  run notes parse today-note
+  run notes read today-note --json
   [ "$status" -eq 0 ]
   PARSED_NOTE="$output" TODAY="$today" python3 - <<'PY'
 import json

@@ -2,7 +2,7 @@
 #MISE description="Install git hooks for obfuscation (pre-commit, post-commit, post-merge)"
 #USAGE flag "-y --yes" default=#false help="Skip confirmation prompt"
 #USAGE flag "--dir <dir>" default="notes" help="Notes directory relative to repo root"
-#USAGE example "notes install-hooks --yes" header="Install hooks without prompting"
+#USAGE example "notes hooks install --yes" header="Install hooks without prompting"
 set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/common.sh"
@@ -14,11 +14,11 @@ manifest="$TARGET_DIR/$notes_dir/.manifest"
 
 if ! is_initialized && [ ! -f "$manifest" ]; then
   echo "No notes manifest found and git-crypt is not initialized; not installing hooks."
-  echo "Run 'notes setup --yes' to initialize notes in this repo."
+  echo "Run 'notes repo setup --yes' to initialize notes in this repo."
   exit 0
 fi
 
-confirm_destructive "notes install-hooks will install pre-commit, post-commit, post-merge, post-checkout hooks and a manifest merge driver for $notes_dir/. Continue?"
+confirm_destructive "notes hooks install will install pre-commit, post-commit, post-merge, post-checkout hooks and a manifest merge driver for $notes_dir/. Continue?"
 
 install_encryption_hook
 install_obfuscation_hook "$notes_dir"

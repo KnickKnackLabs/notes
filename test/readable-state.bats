@@ -21,7 +21,7 @@ setup() {
 assert_locked_failure() {
   [ "$status" -ne 0 ]
   [[ "$output" == *"git-crypt is locked"* ]]
-  [[ "$output" == *"notes unlock"* ]]
+  [[ "$output" == *"notes repo unlock"* ]]
   [[ "$output" != *"aaaaaaaa"* ]]
 }
 
@@ -85,10 +85,9 @@ diff
 list --json
 search orientation --json
 audit --json
-show aaaaaaaa
-parse notes/aaaaaaaa
+read aaaaaaaa --with-frontmatter
+read notes/aaaaaaaa --json
 conflicts
-merge --dry-run
 EOF
 }
 
@@ -108,9 +107,9 @@ EOF
 stage --all
 commit --all -m locked
 new --slug locked --title Locked
-obfuscate
-deobfuscate
-suppress-refresh
+names:obfuscate
+names:deobfuscate
+repo:suppress-refresh
 EOF
 
   [ ! -e "$NOTES_CALLER_PWD/notes/locked.md" ]

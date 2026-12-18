@@ -479,7 +479,7 @@ show_diffs() {
         ;;
       stale-readable)
         echo "=== $relpath (stale readable) ==="
-        echo "This readable note belonged to a previous manifest state. Run 'notes deobfuscate' to remove or quarantine it before staging."
+        echo "This readable note belonged to a previous manifest state. Run 'notes names deobfuscate' to remove or quarantine it before staging."
         echo ""
         ;;
     esac

@@ -2,11 +2,11 @@
 #MISE description="Run BATS and Python tests"
 #MISE dir="{{config_root}}"
 #USAGE arg "[args]" var=#true default="" help="A Python test target, or BATS files, directories, and arguments"
-#USAGE example "mise run test" header="Run all BATS and Python tests"
-#USAGE example "mise run test test/list.bats" header="Run one BATS test file"
-#USAGE example "mise run test test/python/test_audit.py" header="Run one Python test file"
-#USAGE example "mise run test --filter rejects" header="Filter BATS tests by name"
-#USAGE example "mise run test --jobs 1" header="Run BATS serially for debugging"
+#USAGE example "mise run dev:test" header="Run all BATS and Python tests"
+#USAGE example "mise run dev:test test/list.bats" header="Run one BATS test file"
+#USAGE example "mise run dev:test test/python/test_audit.py" header="Run one Python test file"
+#USAGE example "mise run dev:test --filter rejects" header="Filter BATS tests by name"
+#USAGE example "mise run dev:test --jobs 1" header="Run BATS serially for debugging"
 set -euo pipefail
 
 export BATS_DEFAULT_TEST_TARGET="$MISE_CONFIG_ROOT/test"

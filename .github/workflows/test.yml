@@ -48,7 +48,7 @@ jobs:
         run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD --
 
       - name: Run tests
-        run: mise run test
+        run: mise run dev:test
 
       - name: Run codebase lints
         run: codebase lint "$PWD"

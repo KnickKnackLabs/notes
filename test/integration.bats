@@ -40,13 +40,13 @@ generate_test_key() {
 # --- add-user ---
 
 @test "add-user adds collaborator via rudi" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
   [ -n "$fpr" ]
 
-  run notes add-user -- --gpg-key "$fpr"
+  run notes access:add-user -- --gpg-key "$fpr"
   [ "$status" -eq 0 ]
 
   # Key file should exist in .git-crypt
@@ -57,7 +57,7 @@ generate_test_key() {
   local mock_bin="$BATS_TEST_TMPDIR/failing-xargs-bin"
   make_failing_xargs_overlay "$mock_bin"
 
-  PATH="$mock_bin:$PATH" run notes setup --yes --pattern 'notes/**'
+  PATH="$mock_bin:$PATH" run notes repo:setup --yes --pattern 'notes/**'
 
   [ "$status" -eq 73 ]
   [[ "$output" == *"failed to parse variadic arguments"* ]]
@@ -68,11 +68,11 @@ generate_test_key() {
 # --- lock / unlock round-trip ---
 
 @test "lock and unlock round-trip preserves file content" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # Commit a file in the encrypted path
   mkdir -p "$TARGET_DIR/notes"
@@ -85,7 +85,7 @@ generate_test_key() {
   awk -F '\t' 'NF >= 4 && $4 != "" { found=1 } END { exit !found }' "$state"
 
   # Lock
-  run notes lock --yes
+  run notes repo:lock --yes
   [ "$status" -eq 0 ]
 
   # Neither plaintext nor its raw content hashes remain after locking.
@@ -93,7 +93,7 @@ generate_test_key() {
   [ ! -e "$state" ]
 
   # Unlock
-  run notes unlock
+  run notes repo:unlock
   [ "$status" -eq 0 ]
 
   # File should be readable again
@@ -101,11 +101,11 @@ generate_test_key() {
 }
 
 @test "lock removes plaintext hashes before invoking rudi" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "secret content" > "$TARGET_DIR/notes/secret.md"
@@ -130,18 +130,18 @@ SH
   export RUDI_STATE_FILE="$state"
   export RUDI_LOCK_LOG="$lock_log"
 
-  PATH="$fake_bin:$PATH" run notes lock --yes
+  NOTES_TEST_RUDI="$fake_bin/rudi" run notes repo:lock --yes
   [ "$status" -eq 73 ]
   [ -f "$lock_log" ]
   [ ! -e "$state" ]
 }
 
 @test "unlock no-ops when already unlocked, even with a dirty tree (#42)" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # Tracked dirty readable file reproduces git-crypt's unlock guard; see #42.
   mkdir -p "$TARGET_DIR/notes"
@@ -152,7 +152,7 @@ SH
 
   [ -n "$(git -C "$TARGET_DIR" status --porcelain)" ]
 
-  run notes unlock
+  run notes repo:unlock
   [ "$status" -eq 0 ]
   [[ "$output" == *"Already unlocked."* ]]
 
@@ -161,18 +161,18 @@ SH
 }
 
 @test "lock refuses without confirmation before staging or obfuscating" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "plain note" > "$TARGET_DIR/notes/plain.md"
   git -C "$TARGET_DIR" add .
   git -C "$TARGET_DIR" commit -q --no-verify -m "Add encrypted note"
 
-  run without_confirmation "$TEST_DIR/missing-tty" notes lock
+  run without_confirmation "$TEST_DIR/missing-tty" notes repo:lock
 
   [ "$status" -eq 2 ]
   [[ "$output" == *"confirmation required"* ]]
@@ -184,11 +184,11 @@ SH
 }
 
 @test "unlock --force refuses without confirmation for dirty readable overwrite" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # Create, obfuscate, commit, then deobfuscate — unlock without --force is clean
   mkdir -p "$TARGET_DIR/notes"
@@ -196,7 +196,7 @@ SH
   git -C "$TARGET_DIR" add .
   git -C "$TARGET_DIR" commit -q --no-verify -m "Add encrypted note"
 
-  run without_confirmation "$TEST_DIR/missing-tty" notes unlock --force
+  run without_confirmation "$TEST_DIR/missing-tty" notes repo:unlock --force
 
   [ "$status" -eq 2 ]
   [[ "$output" == *"confirmation required"* ]]
@@ -243,10 +243,10 @@ SH
   run bash -c '
     set -euo pipefail
     export NOTES_CALLER_PWD="$1"
-    export PATH="$2:$PATH"
+    export NOTES_TEST_RUDI="$2"
     export RUDI_UNLOCK_LOG="$3"
-    without_confirmation "$4" notes unlock --force
-  ' _ "$repo" "$fake_bin" "$log" "$TEST_DIR/missing-tty"
+    without_confirmation "$4" notes repo:unlock --force
+  ' _ "$repo" "$fake_bin/rudi" "$log" "$TEST_DIR/missing-tty"
 
   [ "$status" -eq 2 ]
   [[ "$output" == *"confirmation required"* ]]
@@ -254,18 +254,18 @@ SH
 }
 
 @test "unlock --force --yes proceeds with deobfuscation" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "secret content" > "$TARGET_DIR/notes/secret.md"
   git -C "$TARGET_DIR" add .
   git -C "$TARGET_DIR" commit -q --no-verify -m "Add encrypted note"
 
-  run notes unlock --force --yes
+  run notes repo:unlock --force --yes
   [ "$status" -eq 0 ]
   # Should have deobfuscated (file still readable after unlock)
   grep -q "secret content" "$TARGET_DIR/notes/secret.md"
@@ -274,13 +274,13 @@ SH
 # --- status ---
 
 @test "status shows encryption info" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
-  run notes status
+  run notes repo:status
   [ "$status" -eq 0 ]
   [ -n "$output" ]
 }
@@ -289,14 +289,14 @@ SH
 
 @test "full workflow: setup → add-user → commit → lock → unlock → verify" {
   # 1. Setup with default pattern
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
   [ -f "$TARGET_DIR/.gitattributes" ]
 
   # 2. Add a collaborator
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
   [ -f "$TARGET_DIR/.git-crypt/keys/default/0/$fpr.gpg" ]
 
   # 3. Commit encrypted files
@@ -308,21 +308,21 @@ SH
   git -C "$TARGET_DIR" commit -q -m "Add files"
 
   # 4. Lock
-  notes lock --yes
+  notes repo:lock --yes
   ! grep -q "top secret" "$TARGET_DIR/notes/classified.md" 2>/dev/null
   ! grep -q "also secret" "$TARGET_DIR/notes/private.md" 2>/dev/null
   # Public file should be unaffected
   grep -q "not encrypted" "$TARGET_DIR/public.md"
 
   # 5. Unlock
-  notes unlock
+  notes repo:unlock
   grep -q "top secret" "$TARGET_DIR/notes/classified.md"
   grep -q "also secret" "$TARGET_DIR/notes/private.md"
 
   # 6. Verify the key
   local keyfile="$TEST_DIR/test.pub.asc"
   gpg --homedir "$GNUPGHOME" --batch --armor --export "$fpr" > "$keyfile"
-  run notes verify -- --gpg-key "$fpr" --key-file "$keyfile"
+  run notes access:verify-key -- --gpg-key "$fpr" --key-file "$keyfile"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Verified"* ]]
 }
@@ -330,11 +330,11 @@ SH
 # --- lock/unlock + obfuscation chaining ---
 
 setup_encrypted_repo_with_obfuscation() {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "alpha content" > "$TARGET_DIR/notes/alpha.md"
@@ -343,12 +343,12 @@ setup_encrypted_repo_with_obfuscation() {
   git -C "$TARGET_DIR" commit -q -m "Add notes"
 
   # Obfuscate to create the manifest
-  notes obfuscate
+  notes names:obfuscate
   git -C "$TARGET_DIR" add .
   git -C "$TARGET_DIR" commit -q -m "Obfuscate"
 
   # Deobfuscate so we're in working state
-  notes deobfuscate
+  notes names:deobfuscate
   git -C "$TARGET_DIR" add .
   git -C "$TARGET_DIR" commit -q --no-verify -m "Deobfuscate for working"
 }
@@ -364,7 +364,7 @@ setup_encrypted_repo_with_obfuscation() {
   [ -f "$TARGET_DIR/notes/alpha.md" ]
   [ -f "$TARGET_DIR/notes/beta.md" ]
 
-  notes lock --yes
+  notes repo:lock --yes
 
   # Files should be obfuscated (hex IDs, not readable names)
   [ ! -f "$TARGET_DIR/notes/alpha.md" ]
@@ -378,11 +378,11 @@ setup_encrypted_repo_with_obfuscation() {
   skip "git-crypt lock rejects deobfuscated working tree (needs rudi --force)"
   setup_encrypted_repo_with_obfuscation
 
-  notes lock --yes
+  notes repo:lock --yes
   # Files are obfuscated + encrypted
   [ ! -f "$TARGET_DIR/notes/alpha.md" ]
 
-  notes unlock
+  notes repo:unlock
 
   # Files should be back to readable names
   [ -f "$TARGET_DIR/notes/alpha.md" ]
@@ -395,8 +395,8 @@ setup_encrypted_repo_with_obfuscation() {
   skip "git-crypt lock rejects deobfuscated working tree (needs rudi --force)"
   setup_encrypted_repo_with_obfuscation
 
-  notes lock --yes
-  notes unlock
+  notes repo:lock --yes
+  notes repo:unlock
 
   grep -q "alpha content" "$TARGET_DIR/notes/alpha.md"
   grep -q "beta content" "$TARGET_DIR/notes/beta.md"
@@ -404,19 +404,19 @@ setup_encrypted_repo_with_obfuscation() {
 
 @test "unlock without manifest does not attempt deobfuscation" {
   # Plain encrypted repo, no obfuscation
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "plain note" > "$TARGET_DIR/notes/plain.md"
   git -C "$TARGET_DIR" add .
   git -C "$TARGET_DIR" commit -q -m "Add note"
 
-  notes lock --yes
-  run notes unlock
+  notes repo:lock --yes
+  run notes repo:unlock
   [ "$status" -eq 0 ]
 
   # File should be readable with original name
@@ -425,11 +425,11 @@ setup_encrypted_repo_with_obfuscation() {
 }
 
 @test "lock obfuscates when setup-created manifest exists" {
-  notes setup --yes
+  notes repo:setup --yes
 
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "plain note" > "$TARGET_DIR/notes/plain.md"
@@ -441,7 +441,7 @@ setup_encrypted_repo_with_obfuscation() {
   id=$(awk '$2 == "plain.md" { print $1 }' "$TARGET_DIR/notes/.manifest")
   [ -n "$id" ]
 
-  run notes lock --yes
+  run notes repo:lock --yes
   [ "$status" -eq 0 ]
 
   # setup creates .manifest, so lock should keep the committed obfuscated shape.
@@ -456,10 +456,10 @@ run_encryption_hook() {
 }
 
 @test "encryption hook passes when no encrypted-pattern file is staged (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # A file outside any encrypted pattern — the common commit that touches no notes.
   echo "public" > "$TARGET_DIR/README.md"
@@ -470,10 +470,10 @@ run_encryption_hook() {
 }
 
 @test "encryption hook blocks plaintext staged under an encrypted path (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # Inject a plaintext blob into the index for an encrypted path, bypassing the
   # git-crypt clean filter — simulates staging while git-crypt is locked.
@@ -490,10 +490,10 @@ run_encryption_hook() {
 }
 
 @test "encryption hook uses staged attributes when checking staged plaintext (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # The commit snapshot can differ from the worktree. If the hook consults
   # worktree attributes, it can miss a staged encryption rule and allow a
@@ -515,10 +515,10 @@ run_encryption_hook() {
 }
 
 @test "encryption hook blocks plaintext renamed into an encrypted path (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   printf 'PLAINTEXT-LEAK\n' > "$TARGET_DIR/public.md"
   git -C "$TARGET_DIR" add .
@@ -537,10 +537,10 @@ run_encryption_hook() {
 }
 
 @test "encryption hook passes when an encrypted-path file is properly encrypted (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   # Staged while unlocked: the clean filter encrypts the blob, so the hook is happy.
   mkdir -p "$TARGET_DIR/notes"
@@ -552,10 +552,10 @@ run_encryption_hook() {
 }
 
 @test "encryption hook checks multiple valid staged paths in one git-crypt call (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   printf '%s\n' "first secret" > "$TARGET_DIR/notes/first.md"
@@ -580,7 +580,7 @@ SH
 }
 
 @test "encryption hook fails closed when staged-path inspection fails (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
 
   printf '%s\n' "public" > "$TARGET_DIR/public.md"
   git -C "$TARGET_DIR" add public.md
@@ -608,7 +608,7 @@ SH
 }
 
 @test "encryption hook fails closed when staged-attribute inspection fails (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
 
   mkdir -p "$TARGET_DIR/notes"
   printf '%s\n' "secret" > "$TARGET_DIR/notes/secret.md"
@@ -638,10 +638,10 @@ SH
 
 
 @test "encryption hook falls back per path after a batched plaintext result (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   local file blob
@@ -671,10 +671,10 @@ SH
 }
 
 @test "encryption hook fails closed when git-crypt cannot inspect a staged path (#49)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   echo "secret" > "$TARGET_DIR/notes/ok.md"
@@ -702,7 +702,7 @@ run_double_tracking_hook() {
 }
 
 @test "double-tracking hook passes when no manifest exists (#51)" {
-  notes setup --yes
+  notes repo:setup --yes
   # Fresh repo with .manifest absent: nothing to compare against.
   rm -f "$TARGET_DIR/notes/.manifest"
 
@@ -711,7 +711,7 @@ run_double_tracking_hook() {
 }
 
 @test "double-tracking hook passes when only obfuscated paths are tracked (#51)" {
-  notes setup --yes
+  notes repo:setup --yes
   printf 'aaaaaaaa\talpha.md\n' > "$TARGET_DIR/notes/.manifest"
   echo "# Alpha" > "$TARGET_DIR/notes/aaaaaaaa"
   git -C "$TARGET_DIR" add -A
@@ -725,7 +725,7 @@ run_double_tracking_hook() {
   local mock_bin="$BATS_TEST_TMPDIR/failing-double-tracking-git"
   local real_git
   real_git=$(command -v git)
-  notes setup --yes
+  notes repo:setup --yes
   mkdir -p "$mock_bin"
   cat > "$mock_bin/git" <<'SH'
 #!/usr/bin/env bash
@@ -747,7 +747,7 @@ SH
 }
 
 @test "double-tracking hook blocks commit when readable + obfuscated both tracked (#51)" {
-  notes setup --yes
+  notes repo:setup --yes
   printf 'aaaaaaaa\talpha.md\n' > "$TARGET_DIR/notes/.manifest"
   echo "# Alpha readable" > "$TARGET_DIR/notes/alpha.md"
   echo "# Alpha obfuscated" > "$TARGET_DIR/notes/aaaaaaaa"
@@ -765,16 +765,16 @@ SH
 }
 
 @test "double-tracking hook is installed by setup (#51)" {
-  notes setup --yes
+  notes repo:setup --yes
   [ -x "$TARGET_DIR/.git/hooks/pre-commit.d/verify-double-tracking" ]
   grep -q "double-tracked notes detected" "$TARGET_DIR/.git/hooks/pre-commit.d/verify-double-tracking"
 }
 
 @test "pre-commit dispatcher lets obfuscation fix staged readable before double-tracking check (#51)" {
-  notes setup --yes
+  notes repo:setup --yes
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes add-user -- --gpg-key "$fpr"
+  notes access:add-user -- --gpg-key "$fpr"
 
   mkdir -p "$TARGET_DIR/notes"
   printf '# Alpha\n' > "$TARGET_DIR/notes/alpha.md"

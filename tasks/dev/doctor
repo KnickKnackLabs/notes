@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Check local development setup"
-#USAGE example "mise run doctor" header="Check convention lints and local hook state"
+#USAGE example "mise run dev:doctor" header="Check convention lints and local hook state"
 set -euo pipefail
 
 repo_dir="${MISE_CONFIG_ROOT:?MISE_CONFIG_ROOT not set}"

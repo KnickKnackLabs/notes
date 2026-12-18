@@ -51,6 +51,6 @@ if [ -f "$NOTES_ROOT/.manifest" ]; then
     # Run the notes package version that installed this hook, not whichever
     # `notes` command happens to appear first on PATH. Suppress stdout (rename
     # output) but let stderr through so errors from Layer 1 are visible.
-    run_notes deobfuscate >/dev/null
+    run_notes names:deobfuscate >/dev/null
   fi
 fi

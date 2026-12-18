@@ -43,12 +43,12 @@ setup() {
   git -C "$ORIGIN" commit -q -m "initial notes"
 
   export NOTES_CALLER_PWD="$ORIGIN"
-  notes obfuscate
+  notes names:obfuscate
   git -C "$ORIGIN" commit -q -m "obfuscate"
 
   # Install hooks on origin too (both sides need them)
-  notes install-hooks --yes
-  notes deobfuscate
+  notes hooks:install --yes
+  notes names:deobfuscate
 
   git -C "$ORIGIN" push -q
 
@@ -60,8 +60,8 @@ setup() {
 
   # Deobfuscate + install hooks (including merge driver) on local
   export NOTES_CALLER_PWD="$LOCAL"
-  notes deobfuscate
-  notes install-hooks --yes
+  notes names:deobfuscate
+  notes hooks:install --yes
   _use_local_merge_driver "$LOCAL"
 }
 
@@ -90,12 +90,12 @@ setup() {
   git -C "$ORIGIN" push -q
 
   # Local: re-obfuscate before pull so readable files don't conflict
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" checkout -- .
   git -C "$LOCAL" pull -q
 
   # Deobfuscate to see the updated content
-  NOTES_CALLER_PWD="$LOCAL" notes deobfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:deobfuscate
   [ -f "$LOCAL/notes/alpha.md" ]
   [[ "$(cat "$LOCAL/notes/alpha.md")" == *"Updated content"* ]]
 }
@@ -170,7 +170,7 @@ setup() {
   [[ "$output" == *"git completed, but notes deobfuscation is incomplete"* ]]
   [[ "$output" == *"post-merge hook failed"* ]]
 
-  NOTES_CALLER_PWD="$LOCAL" run notes status
+  NOTES_CALLER_PWD="$LOCAL" run notes repo:status
   [ "$status" -eq 0 ]
   [[ "$output" == *"Incomplete deobfuscation"* ]]
   [[ "$output" == *"alpha.md"* ]]
@@ -214,19 +214,19 @@ setup() {
 @test "merge: concurrent note additions auto-merge via manifest driver" {
   # With the manifest merge driver installed, concurrent additions to
   # .manifest are union-merged automatically.
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" checkout -- .
 
   # Branch: add a note
   git -C "$LOCAL" checkout -q -b feature
   echo -e "---\ntitle: Feature Note\n---\n# Feature" > "$LOCAL/notes/feature.md"
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" commit -q --no-verify -m "add feature note"
 
   # Main: add a different note
   git -C "$LOCAL" checkout -q main
   echo -e "---\ntitle: Main Note\n---\n# Main" > "$LOCAL/notes/main-note.md"
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" commit -q --no-verify -m "add main note"
 
   # Merge succeeds — driver union-merges the manifest
@@ -242,13 +242,13 @@ setup() {
 @test "merge: single-branch addition merges cleanly" {
   # When only one branch adds notes and the other doesn't touch
   # the manifest, merge succeeds.
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" checkout -- .
 
   # Branch: add a note
   git -C "$LOCAL" checkout -q -b feature
   echo -e "---\ntitle: Feature\n---\n# Feature" > "$LOCAL/notes/feature.md"
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" commit -q --no-verify -m "add feature"
 
   # Main: add a non-notes file (no manifest change)
@@ -261,7 +261,7 @@ setup() {
   run git -C "$LOCAL" merge feature -q --no-edit
   [ "$status" -eq 0 ]
 
-  NOTES_CALLER_PWD="$LOCAL" notes deobfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:deobfuscate
   [ -f "$LOCAL/notes/feature.md" ]
 }
 
@@ -269,7 +269,7 @@ setup() {
   alpha_id=$(grep "alpha.md" "$LOCAL/notes/.manifest" | cut -f1)
 
   # Re-obfuscate for clean branch operations
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" checkout -- .
 
   # Create a branch, edit alpha's obfuscated file directly
@@ -280,7 +280,7 @@ setup() {
 
   # Post-commit deobfuscates; return to obfuscated state for this low-level
   # conflict test before switching branches.
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
 
   # Back to main, edit alpha differently
   git -C "$LOCAL" checkout -q main
@@ -298,13 +298,13 @@ setup() {
 
 @test "rebase: works when only feature branch adds notes" {
   # Rebase succeeds when main doesn't touch the manifest
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" checkout -- .
 
   # Create a branch with a new note
   git -C "$LOCAL" checkout -q -b feature
   echo -e "---\ntitle: Feature\n---\n# Feature" > "$LOCAL/notes/feature.md"
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" commit -q --no-verify -m "add feature"
 
   # Main: non-notes change
@@ -318,25 +318,25 @@ setup() {
   run git -C "$LOCAL" rebase main
   [ "$status" -eq 0 ]
 
-  NOTES_CALLER_PWD="$LOCAL" notes deobfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:deobfuscate
   [ -f "$LOCAL/notes/feature.md" ]
 }
 
 @test "rebase: concurrent note additions auto-merge via manifest driver" {
   # With the merge driver, concurrent manifest changes are union-merged.
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" checkout -- .
 
   # Feature branch: add a note
   git -C "$LOCAL" checkout -q -b feature
   echo -e "---\ntitle: Feature\n---\n# Feature" > "$LOCAL/notes/feature.md"
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" commit -q --no-verify -m "add feature"
 
   # Main: add a different note
   git -C "$LOCAL" checkout -q main
   echo -e "---\ntitle: Other\n---\n# Other" > "$LOCAL/notes/other.md"
-  NOTES_CALLER_PWD="$LOCAL" notes obfuscate
+  NOTES_CALLER_PWD="$LOCAL" notes names:obfuscate
   git -C "$LOCAL" commit -q --no-verify -m "add other"
 
   # Rebase succeeds — driver union-merges the manifest
@@ -372,7 +372,7 @@ EOT
   git -C "$repo" add .gitattributes notes/.manifest notes/aaa00001
   git -C "$repo" commit -q -m "init"
 
-  NOTES_CALLER_PWD="$repo" notes install-hooks --yes >/dev/null
+  NOTES_CALLER_PWD="$repo" notes hooks:install --yes >/dev/null
   _use_local_merge_driver "$repo"
 
   git -C "$repo" switch -q -c feature

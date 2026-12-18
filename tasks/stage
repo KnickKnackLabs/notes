@@ -21,7 +21,7 @@ abs_notes_dir="$TARGET_DIR/$notes_dir"
 manifest="$abs_notes_dir/.manifest"
 
 if [ ! -f "$manifest" ]; then
-  echo "No manifest found. Run 'notes obfuscate' first." >&2
+  echo "No manifest found. Run 'notes names obfuscate' first." >&2
   exit 1
 fi
 
@@ -108,7 +108,7 @@ if [ ${#stale_notes[@]} -gt 0 ]; then
   for relpath in ${stale_notes[@]+"${stale_notes[@]}"}; do
     echo "  $relpath" >&2
   done
-  echo "Run 'notes deobfuscate' to remove clean stale files or quarantine dirty ones, then retry." >&2
+  echo "Run 'notes names deobfuscate' to remove clean stale files or quarantine dirty ones, then retry." >&2
   exit 1
 fi
 
@@ -139,7 +139,7 @@ if [ -n "$conflicting_notes" ]; then
       echo "  $conflict_relpath (also present as $notes_dir/$conflict_id)" >&2
     done
     echo "" >&2
-    echo "Run 'notes deobfuscate' after resolving local edits, or inspect with:" >&2
+    echo "Run 'notes names deobfuscate' after resolving local edits, or inspect with:" >&2
     for conflict in ${blocked_conflicts[@]+"${blocked_conflicts[@]}"}; do
       IFS=$'\t' read -r _conflict_id conflict_relpath <<< "$conflict"
       echo "  notes changes $conflict_relpath" >&2
@@ -215,7 +215,7 @@ fi
 
 if ! required_pre_commit_hooks_ready "$notes_dir"; then
   echo "Error: required Notes pre-commit hooks are missing or stale; refusing to stage readable notes." >&2
-  echo "Run 'notes install-hooks --yes', then retry." >&2
+  echo "Run 'notes hooks install --yes', then retry." >&2
   exit 1
 fi
 

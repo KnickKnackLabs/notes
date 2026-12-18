@@ -2,7 +2,7 @@
 #MISE description="Unlock encrypted files using your GPG key"
 #USAGE flag "-y --yes" default=#false help="Skip confirmation prompt"
 #USAGE flag "--force" default=#false help="Overwrite existing readable note files during deobfuscation"
-#USAGE example "notes unlock --yes" header="Unlock and deobfuscate without prompting"
+#USAGE example "notes repo unlock --yes" header="Unlock and deobfuscate without prompting"
 set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/common.sh"
@@ -15,7 +15,7 @@ cd "$TARGET_DIR"
 
 force_deobfuscate=false
 if [ -f "$TARGET_DIR/notes/.manifest" ] && [ "${usage_force:-false}" = "true" ]; then
-  confirm_destructive "notes unlock --force will overwrite existing readable note files during deobfuscation. Continue?"
+  confirm_destructive "notes repo unlock --force will overwrite existing readable note files during deobfuscation. Continue?"
   force_deobfuscate=true
 fi
 
@@ -32,13 +32,13 @@ fi
 # Deobfuscate filenames if a manifest exists
 if [ -f "$TARGET_DIR/notes/.manifest" ]; then
   if $force_deobfuscate; then
-    cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q deobfuscate --force
+    cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q names:deobfuscate --force
   else
-    cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q deobfuscate
+    cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q names:deobfuscate
   fi
 fi
 
 if ! required_pre_commit_hooks_ready notes; then
   echo "Warning: required Notes pre-commit hooks are missing or stale." >&2
-  echo "Run 'notes install-hooks --yes' before staging readable notes." >&2
+  echo "Run 'notes hooks install --yes' before staging readable notes." >&2
 fi

@@ -9,7 +9,7 @@ load changes_test_helper
 
 @test "notes commit post-check batches readable-path inspection" {
   add_clean_numbered_notes 40
-  notes install-hooks --yes >/dev/null
+  notes hooks:install --yes >/dev/null
   printf '# changed\n' >> "$NOTES_CALLER_PWD/notes/alpha.md"
   setup_git_argument_counter
 
@@ -20,7 +20,7 @@ load changes_test_helper
 }
 
 @test "notes commit: explicit file commits modified note and leaves clean readable tree" {
-  notes install-hooks --yes
+  notes hooks:install --yes
 
   echo "# Alpha v2" > "$NOTES_CALLER_PWD/notes/alpha.md"
 
@@ -48,7 +48,7 @@ load changes_test_helper
 }
 
 @test "notes commit --all commits modified new and deleted notes" {
-  notes install-hooks --yes
+  notes hooks:install --yes
 
   echo "# Alpha v2" > "$NOTES_CALLER_PWD/notes/alpha.md"
   echo "# Gamma" > "$NOTES_CALLER_PWD/notes/gamma.md"
@@ -72,7 +72,7 @@ load changes_test_helper
 }
 
 @test "notes commit: path-limited commit leaves unrelated dirty notes uncommitted" {
-  notes install-hooks --yes
+  notes hooks:install --yes
 
   local alpha_id beta_id
   alpha_id=$(manifest_id_for_name "$MANIFEST" "alpha.md")
@@ -112,7 +112,7 @@ load changes_test_helper
 }
 
 @test "notes commit: no args requires explicit scope" {
-  notes install-hooks --yes
+  notes hooks:install --yes
   local before
   before=$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)
   echo "# Alpha v2" > "$NOTES_CALLER_PWD/notes/alpha.md"
@@ -127,7 +127,7 @@ load changes_test_helper
 }
 
 @test "notes commit: explicit unknown path fails instead of silently committing nothing" {
-  notes install-hooks --yes
+  notes hooks:install --yes
   local before
   before=$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)
   echo "# Alpha v2" > "$NOTES_CALLER_PWD/notes/alpha.md"
@@ -143,7 +143,7 @@ load changes_test_helper
 }
 
 @test "notes commit: path traversal argument fails instead of silently committing nothing" {
-  notes install-hooks --yes
+  notes hooks:install --yes
   local before
   before=$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)
   echo "# Alpha v2" > "$NOTES_CALLER_PWD/notes/alpha.md"
@@ -160,7 +160,7 @@ load changes_test_helper
 }
 
 @test "notes commit: refuses pre-staged changes before staging notes" {
-  notes install-hooks --yes
+  notes hooks:install --yes
   local before
   before=$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)
   echo "readme" > "$NOTES_CALLER_PWD/README.md"
@@ -178,7 +178,7 @@ load changes_test_helper
 }
 
 @test "notes commit: detects non-note paths added by another pre-commit hook" {
-  notes install-hooks --yes
+  notes hooks:install --yes
   mkdir -p "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d"
   cat > "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/zz-stage-generated" <<'HOOK'
 #!/usr/bin/env bash
@@ -206,7 +206,7 @@ HOOK
   run notes commit -m "update alpha" alpha.md
   [ "$status" -ne 0 ]
   [[ "$output" == *"requires installed obfuscation/deobfuscation hooks"* ]]
-  [[ "$output" == *"notes install-hooks"* ]]
+  [[ "$output" == *"notes hooks install"* ]]
   [ "$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)" = "$before" ]
 
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
@@ -259,7 +259,7 @@ HOOK
 @test "notes commit fails closed when committed-path inspection fails" {
   local mock_bin="$BATS_TEST_TMPDIR/failing-diff-tree-git-bin"
   local real_git before after
-  notes install-hooks --yes >/dev/null
+  notes hooks:install --yes >/dev/null
   printf '# Alpha changed\n' > "$NOTES_CALLER_PWD/notes/alpha.md"
   before=$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)
   real_git=$(command -v git)

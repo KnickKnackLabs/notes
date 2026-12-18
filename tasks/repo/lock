@@ -2,7 +2,7 @@
 #MISE description="Lock encrypted files (re-encrypt on disk)"
 #USAGE flag "-y --yes" default=#false help="Skip confirmation prompt"
 #USAGE flag "-k --key <name>" default="" help="Lock only this named key's files (default: lock all)"
-#USAGE example "notes lock --yes" header="Re-encrypt all managed paths without prompting"
+#USAGE example "notes repo lock --yes" header="Re-encrypt all managed paths without prompting"
 set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/common.sh"
@@ -13,16 +13,16 @@ require_rudi
 cd "$TARGET_DIR"
 
 if [ -n "${usage_key:-}" ]; then
-  confirm_destructive "notes lock will obfuscate/stage notes and re-encrypt encrypted files for key '$usage_key' in this repo. Continue?"
+  confirm_destructive "notes repo lock will obfuscate/stage notes and re-encrypt encrypted files for key '$usage_key' in this repo. Continue?"
 else
-  confirm_destructive "notes lock will obfuscate/stage notes and re-encrypt all git-crypt files in this repo. Continue?"
+  confirm_destructive "notes repo lock will obfuscate/stage notes and re-encrypt all git-crypt files in this repo. Continue?"
 fi
 
 # Obfuscate filenames before locking if currently deobfuscated.
 # The committed state should always be obfuscated — deobfuscation
 # is a local convenience that unlock provides.
 if [ -f "$TARGET_DIR/notes/.manifest" ]; then
-  (cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q obfuscate)
+  (cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q names:obfuscate)
   # Stage obfuscated files but don't auto-commit — the caller decides
   # when to commit. git-crypt lock works on staged content, so staging
   # here is sufficient. No existing automation relies on auto-commit;

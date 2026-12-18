@@ -83,7 +83,7 @@ SH
 }
 
 @test "setup writes .gitattributes with default pattern" {
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
 
   [ -f "$TARGET_DIR/.gitattributes" ]
@@ -92,9 +92,9 @@ SH
 }
 
 @test "setup is idempotent" {
-  notes setup --yes
+  notes repo:setup --yes
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"git-crypt already initialized — updating auxiliary files..."* ]]
   [[ "$output" == *"Requested encrypted patterns already configured"* ]]
@@ -109,7 +109,7 @@ SH
   git -C "$TARGET_DIR" add .gitattributes
   git -C "$TARGET_DIR" commit -q -m "add locked managed notes"
 
-  run notes setup --yes
+  run notes repo:setup --yes
 
   [ "$status" -eq 0 ]
   [[ "$output" != *"tracked plaintext note(s)"* ]]
@@ -120,7 +120,7 @@ SH
   git -C "$TARGET_DIR" crypt init
   echo ".modules/manifest filter=git-crypt diff=git-crypt" > "$TARGET_DIR/.gitattributes"
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
 
   grep -Eq "^\.modules/manifest[[:space:]]+filter=git-crypt" "$TARGET_DIR/.gitattributes"
@@ -131,7 +131,7 @@ SH
   git -C "$TARGET_DIR" crypt init
   echo "notes/** -filter=git-crypt diff=git-crypt" > "$TARGET_DIR/.gitattributes"
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"Configuring encrypted patterns"* ]]
 
@@ -139,7 +139,7 @@ SH
 }
 
 @test "setup with custom patterns writes them to .gitattributes" {
-  run notes setup --yes --pattern "agents/*/Zettels/**" --pattern "notes/private/**"
+  run notes repo:setup --yes --pattern "agents/*/Zettels/**" --pattern "notes/private/**"
   [ "$status" -eq 0 ]
 
   grep -Eq "^agents/\*/Zettels/\*\*[[:space:]]+filter=git-crypt" "$TARGET_DIR/.gitattributes"
@@ -150,7 +150,7 @@ SH
   commit_tracked_plaintext_notes
   printf '# Local edit\n' >> "$TARGET_DIR/notes/alpha.md"
 
-  run notes setup --yes
+  run notes repo:setup --yes
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"requires a clean worktree"* ]]
@@ -167,7 +167,7 @@ SH
   [ -f "$TARGET_DIR/notes/alpha.md" ]
   [ ! -e "$TARGET_DIR/notes/beta.md" ]
 
-  run notes setup --yes
+  run notes repo:setup --yes
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"not available as a regular worktree file"* ]]
@@ -182,7 +182,7 @@ SH
   mkdir -p "$TARGET_DIR/.git/git-crypt"
   setup_locked_rudi_overlay
 
-  PATH="$LOCKED_RUDI_BIN:$PATH" run notes setup --yes --unlock
+  NOTES_TEST_RUDI="$LOCKED_RUDI_BIN/rudi" run notes repo:setup --yes --unlock
 
   [ "$status" -eq 0 ]
   [ -f "$TARGET_DIR/.unlock-ran-clean" ]
@@ -190,7 +190,7 @@ SH
 }
 
 @test "setup with custom dir writes manifest and default encrypted pattern there" {
-  run notes setup --yes --dir private-notes
+  run notes repo:setup --yes --dir private-notes
   [ "$status" -eq 0 ]
 
   [ -f "$TARGET_DIR/private-notes/.manifest" ]
@@ -201,7 +201,7 @@ SH
 }
 
 @test "setup installs pre-commit hooks" {
-  notes setup --yes
+  notes repo:setup --yes
 
   # Dispatcher
   [ -x "$TARGET_DIR/.git/hooks/pre-commit" ]
@@ -219,14 +219,14 @@ SH
 }
 
 @test "setup without keys does not add gpg users" {
-  notes setup --yes
+  notes repo:setup --yes
 
   # .git-crypt/keys/default/0/ only exists after first add-gpg-user
   [ ! -d "$TARGET_DIR/.git-crypt/keys/default/0" ]
 }
 
 @test "setup refuses without confirmation before mutation" {
-  run without_confirmation "$BATS_TEST_TMPDIR/missing-tty" notes setup
+  run without_confirmation "$BATS_TEST_TMPDIR/missing-tty" notes repo:setup
 
   [ "$status" -eq 2 ]
   [[ "$output" == *"confirmation required"* ]]
@@ -260,7 +260,7 @@ generate_test_key() {
   local keyfile="$BATS_TEST_TMPDIR/test.pub.asc"
   gpg --homedir "$keyhome" --batch --armor --export "$fpr" > "$keyfile"
 
-  run notes verify -- --gpg-key "$fpr" --key-file "$keyfile"
+  run notes access:verify-key -- --gpg-key "$fpr" --key-file "$keyfile"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Verified"* ]]
   [[ "$output" == *"matches the claimed fingerprint"* ]]
@@ -277,7 +277,7 @@ generate_test_key() {
   local keyfile="$BATS_TEST_TMPDIR/test.pub.asc"
   gpg --homedir "$keyhome" --batch --armor --export "$fpr" > "$keyfile"
 
-  run notes verify -- --gpg-key "0000000000000000000000000000000000000000" --key-file "$keyfile"
+  run notes access:verify-key -- --gpg-key "0000000000000000000000000000000000000000" --key-file "$keyfile"
   [ "$status" -ne 0 ]
   [[ "$output" == *"MISMATCH"* ]]
 }
@@ -290,13 +290,13 @@ generate_test_key() {
   local fpr
   fpr=$(generate_test_key "$keyhome")
 
-  run bash -c "gpg --homedir '$keyhome' --batch --armor --export '$fpr' | notes verify -- --gpg-key '$fpr' --key-file -"
+  run bash -c "gpg --homedir '$keyhome' --batch --armor --export '$fpr' | notes access:verify-key -- --gpg-key '$fpr' --key-file -"
   [ "$status" -eq 0 ]
   [[ "$output" == *"Verified"* ]]
 }
 
 @test "setup creates empty .manifest for obfuscation bootstrap" {
-  notes setup --yes
+  notes repo:setup --yes
 
   [ -f "$TARGET_DIR/notes/.manifest" ]
   [ ! -s "$TARGET_DIR/notes/.manifest" ]  # empty
@@ -306,7 +306,7 @@ generate_test_key() {
   mkdir -p "$TARGET_DIR/notes"
   printf 'aaa00001\texisting.md\n' > "$TARGET_DIR/notes/.manifest"
 
-  notes setup --yes
+  notes repo:setup --yes
 
   [ -f "$TARGET_DIR/notes/.manifest" ]
   grep -q "existing.md" "$TARGET_DIR/notes/.manifest"
@@ -315,7 +315,7 @@ generate_test_key() {
 @test "setup and stage forward-encrypt tracked plaintext notes" {
   commit_tracked_plaintext_notes
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"Preparing 2 tracked plaintext note(s)"* ]]
   [[ "$output" == *"notes stage --all"* ]]
@@ -337,7 +337,7 @@ generate_test_key() {
   ! git -C "$TARGET_DIR" ls-files --error-unmatch notes/alpha.md >/dev/null 2>&1
   git -C "$TARGET_DIR" ls-files --error-unmatch "notes/$alpha_id" >/dev/null
 
-  run notes verify-blobs --ref HEAD --strict
+  run notes repo:verify-blobs --ref HEAD --strict
   [ "$status" -eq 0 ]
   run git -C "$TARGET_DIR" show HEAD~1:notes/alpha.md
   [ "$output" = "# Existing alpha" ]
@@ -346,7 +346,7 @@ generate_test_key() {
 @test "setup onboards plaintext notes beside existing encrypted infrastructure" {
   local fpr="1111111111111111111111111111111111111111"
 
-  run notes setup --yes --pattern ".modules/manifest"
+  run notes repo:setup --yes --pattern ".modules/manifest"
   [ "$status" -eq 0 ]
   rm -f "$TARGET_DIR/notes/.manifest"
   mkdir -p "$TARGET_DIR/.git-crypt/keys/default/0"
@@ -359,7 +359,7 @@ generate_test_key() {
   git -C "$TARGET_DIR" add .gitattributes .git-crypt .modules/manifest notes/home.md
   git -C "$TARGET_DIR" commit -q --no-verify -m "add existing home state"
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
   [[ "$output" == *"Preparing 1 tracked plaintext note(s)"* ]]
 
@@ -369,7 +369,7 @@ generate_test_key() {
   [[ "$output" == *"staged: home.md"* ]]
   git -C "$TARGET_DIR" commit -q -m "onboard home notes"
 
-  run notes verify-blobs --ref HEAD --strict
+  run notes repo:verify-blobs --ref HEAD --strict
   [ "$status" -eq 0 ]
   run git -C "$TARGET_DIR" show HEAD~1:notes/home.md
   [ "$output" = "# Existing home note" ]
@@ -378,7 +378,7 @@ generate_test_key() {
 # --- setup next-steps ---
 
 @test "setup shows unlock hint when repo has encrypted notes" {
-  notes setup --yes
+  notes repo:setup --yes
   mkdir -p "$TARGET_DIR/notes"
   echo -e "---\ntitle: Test\n---" > "$TARGET_DIR/notes/test.md"
   git -C "$TARGET_DIR" add -A
@@ -387,14 +387,14 @@ generate_test_key() {
   # Simulate encrypted notes by writing a GITCRYPT header
   printf '\x00GITCRYPT\x00' > "$TARGET_DIR/notes/test.md"
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
-  echo "$output" | grep -q "notes unlock"
+  echo "$output" | grep -q "notes repo unlock"
   echo "$output" | grep -q "already has encrypted notes"
 }
 
 @test "setup shows unlock hint even when first file is plaintext" {
-  notes setup --yes
+  notes repo:setup --yes
   mkdir -p "$TARGET_DIR/notes/archive"
   # Plaintext file at top level
   echo "readme" > "$TARGET_DIR/notes/README.md"
@@ -403,16 +403,16 @@ generate_test_key() {
   git -C "$TARGET_DIR" add -A
   git -C "$TARGET_DIR" commit -q -m "add notes"
 
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
-  echo "$output" | grep -q "notes unlock"
+  echo "$output" | grep -q "notes repo unlock"
   echo "$output" | grep -q "already has encrypted notes"
 }
 
 @test "setup fails when existing encrypted notes cannot be enumerated" {
   setup_failing_encrypted_note_enumeration_overlay
 
-  PATH="$FAILING_FIND_BIN:$PATH" run notes setup --yes
+  PATH="$FAILING_FIND_BIN:$PATH" run notes repo:setup --yes
 
   [ "$status" -eq 73 ]
   [[ "$output" == *"failed to inspect existing encrypted notes"* ]]
@@ -420,7 +420,7 @@ generate_test_key() {
 }
 
 @test "setup shows standard next steps on fresh repo" {
-  run notes setup --yes
+  run notes repo:setup --yes
   [ "$status" -eq 0 ]
   echo "$output" | grep -q "Commit the setup"
   # Should NOT mention unlock
@@ -429,7 +429,7 @@ generate_test_key() {
 
 @test "setup --unlock runs unlock after setup" {
   # Fresh setup already owns the key, so --unlock should no-op cleanly; see #42.
-  run notes setup --yes --unlock
+  run notes repo:setup --yes --unlock
   echo "$output" | grep -q "Installed hooks"
   echo "$output" | grep -q "Unlocking"
   [ "$status" -eq 0 ]
@@ -437,22 +437,22 @@ generate_test_key() {
 }
 
 @test "unlock warns when required pre-commit hooks are missing" {
-  notes setup --yes
+  notes repo:setup --yes
   rm -rf "$TARGET_DIR/.git/hooks/pre-commit" \
     "$TARGET_DIR/.git/hooks/pre-commit.d"
 
-  run notes unlock
+  run notes repo:unlock
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"pre-commit hooks are missing or stale"* ]]
-  [[ "$output" == *"notes install-hooks --yes"* ]]
+  [[ "$output" == *"notes hooks install --yes"* ]]
 }
 
 @test "unlock warns when a required pre-commit hook is stale" {
-  notes setup --yes
+  notes repo:setup --yes
   printf '\n# stale\n' >> "$TARGET_DIR/.git/hooks/pre-commit.d/obfuscation"
 
-  run notes unlock
+  run notes repo:unlock
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"pre-commit hooks are missing or stale"* ]]

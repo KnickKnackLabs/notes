@@ -83,7 +83,7 @@ else
   echo "Error: git pull failed (exit $rc)." >&2
   if [ -f "$manifest" ]; then
     echo "  Note: if the error mentions '$notes_dir/.manifest', the manifest may" >&2
-    echo "  have diverged. Run: notes status" >&2
+    echo "  have diverged. Run: notes repo status" >&2
   fi
   exit "$rc"
 fi
@@ -117,7 +117,7 @@ if [ "$obf_status" = "deobfuscated" ]; then
 
   echo ""
   echo "Use 'notes changes' to review new/modified notes."
-  echo "Use 'notes status' to check current state."
+  echo "Use 'notes repo status' to check current state."
 fi
 
 echo "Pull complete."

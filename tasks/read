@@ -1,13 +1,11 @@
 #!/usr/bin/env -S uv run --script
-#MISE description="Read a note's body, stripping frontmatter by default"
-#USAGE arg "<note>" help="Note path or slug" required=#true
-#USAGE flag "--dir <dir>" help="Notes directory relative to repo root" default="notes"
-#USAGE flag "--json" help="Output parsed frontmatter and body as JSON" default=#false
-#USAGE flag "--with-frontmatter" help="Preserve frontmatter in plain text output" default=#false
-#USAGE example "notes read project-plan --with-frontmatter" header="Read one complete note"
-# /// script
-# dependencies = []
-# ///
+# MISE description="Read a note's body, stripping frontmatter by default"
+# USAGE arg "<note>" help="Note path, slug, or title" required=#true
+# USAGE flag "--dir <dir>" help="Notes directory relative to repo root" default="notes"
+# USAGE flag "--json" help="Output parsed frontmatter and body as JSON" default=#false
+# USAGE flag "--with-frontmatter" help="Preserve frontmatter in plain text output" default=#false
+# USAGE example "notes read project-plan --with-frontmatter" header="Read one complete note"
+
 from __future__ import annotations
 
 import json
@@ -36,9 +34,14 @@ def main() -> int:
     if readable.returncode != 0:
         return readable.returncode
 
-    note_path = resolve_note_path(
-        selector, target_dir=target_dir, notes_dir=notes_dir
-    )
+    try:
+        note_path = resolve_note_path(
+            selector, target_dir=target_dir, notes_dir=notes_dir
+        )
+    except ValueError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+
     if note_path is None:
         print(f"Error: note not found: {selector}", file=sys.stderr)
         return 1

@@ -43,7 +43,7 @@ fi
 if [ -z "$pr_number" ] && [ ${#ARGS[@]} -eq 0 ]; then
   manifest="$abs_notes_dir/.manifest"
   if [ ! -f "$manifest" ]; then
-    echo "No manifest found. Run 'notes obfuscate' first." >&2
+    echo "No manifest found. Run 'notes names obfuscate' first." >&2
     exit 1
   fi
 

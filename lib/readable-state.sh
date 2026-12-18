@@ -69,7 +69,7 @@ require_readable_notes_state() {
     return "$status"
   fi
   if [ "$state" = "locked" ]; then
-    echo "Error: git-crypt is locked. Run 'notes unlock' first." >&2
+    echo "Error: git-crypt is locked. Run 'notes repo unlock' first." >&2
     return 1
   fi
 }

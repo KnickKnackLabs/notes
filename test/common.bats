@@ -248,8 +248,8 @@ SH
 
 @test "Notes-owned variadic task arguments use the checked shared parser" {
   local task
-  for task in changes commit deobfuscate diff obfuscate setup stage; do
-    grep -q 'parse_variadic_args' "$REPO_DIR/.mise/tasks/$task"
-    ! grep -Eq 'done < <\(.*xargs' "$REPO_DIR/.mise/tasks/$task"
+  for task in changes commit diff stage names/deobfuscate names/obfuscate repo/setup; do
+    grep -q 'parse_variadic_args' "$REPO_DIR/tasks/$task"
+    ! grep -Eq 'done < <\(.*xargs' "$REPO_DIR/tasks/$task"
   done
 }

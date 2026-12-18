@@ -19,7 +19,7 @@ write_passing_test() {
 }
 
 @test "options-only calls use the configured Notes test directory" {
-  run notes test --jobs 1 --filter '^hosted validation covers Linux and macOS$'
+  run notes dev:test --jobs 1 --filter '^hosted validation covers Linux and macOS$'
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'1..1'* ]]
@@ -30,7 +30,7 @@ write_passing_test() {
   local target="$BATS_TEST_TMPDIR/explicit.bats"
   write_passing_test "$target" 'explicit target only'
 
-  run notes test --jobs 1 "$target"
+  run notes dev:test --jobs 1 "$target"
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'1..1'* ]]
@@ -38,7 +38,7 @@ write_passing_test() {
 }
 
 @test "relative BATS targets resolve from the repository root" {
-  run notes test --jobs 1 test/ci.bats \
+  run notes dev:test --jobs 1 test/ci.bats \
     --filter '^hosted validation covers Linux and macOS$'
 
   [ "$status" -eq 0 ]
@@ -50,7 +50,7 @@ write_passing_test() {
   local target="$BATS_TEST_TMPDIR/explicit target/passing test.bats"
   write_passing_test "$target" 'whitespace target'
 
-  run notes test --jobs 2 "$target"
+  run notes dev:test --jobs 2 "$target"
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'1..1'* ]]
@@ -76,7 +76,7 @@ SH
   chmod +x "$mock_dir/bats" "$mock_dir/uv"
 
   BATS_COMMAND="$mock_dir/bats" UV_COMMAND="$mock_dir/uv" \
-    run notes test
+    run notes dev:test
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"target=$REPO_DIR/test"* ]]
@@ -85,7 +85,7 @@ SH
 }
 
 @test "an explicit Python target runs only pytest" {
-  run notes test test/python/test_audit.py
+  run notes dev:test test/python/test_audit.py
 
   [ "$status" -eq 0 ]
   [[ "$output" == *'9 passed'* ]]
@@ -113,7 +113,7 @@ $test_keyword "$side worker observes $other worker" {
 BATS
   done
 
-  run notes test "$probe_dir"
+  run notes dev:test "$probe_dir"
 
   [ "$status" -eq 0 ]
 }
@@ -140,7 +140,7 @@ $test_keyword "second test runs alone" {
 }
 BATS
 
-  run notes test "$target"
+  run notes dev:test "$target"
 
   [ "$status" -eq 0 ]
 }

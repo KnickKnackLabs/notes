@@ -20,8 +20,8 @@ setup() {
 # Deobfuscation, dirty-readable safety, and suppression behavior
 
 @test "deobfuscate restores original filenames" {
-  notes obfuscate
-  run notes deobfuscate
+  notes names:obfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"Restored 3 file(s)"* ]]
 
@@ -33,11 +33,11 @@ setup() {
 @test "deobfuscate fails instead of widening an unparsed file scope" {
   local mock_bin="$BATS_TEST_TMPDIR/failing-xargs-bin"
   local alpha_id
-  notes obfuscate
+  notes names:obfuscate
   alpha_id=$(awk -F '\t' '$2 == "alpha.md" { print $1 }' "$NOTES_CALLER_PWD/notes/.manifest")
   make_failing_xargs_overlay "$mock_bin"
 
-  PATH="$mock_bin:$PATH" run notes deobfuscate "$alpha_id"
+  PATH="$mock_bin:$PATH" run notes names:deobfuscate "$alpha_id"
 
   [ "$status" -eq 73 ]
   [[ "$output" == *"failed to parse variadic arguments"* ]]
@@ -85,8 +85,8 @@ SH
 
 
 @test "deobfuscate preserves manifest for stable IDs" {
-  notes obfuscate
-  notes deobfuscate
+  notes names:obfuscate
+  notes names:deobfuscate
 
   [ -f "$NOTES_CALLER_PWD/notes/.manifest" ]
 }
@@ -98,18 +98,18 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "add subdir note"
 
-  notes obfuscate
+  notes names:obfuscate
   [ ! -d "$NOTES_CALLER_PWD/notes/sub" ]
 
-  notes deobfuscate
+  notes names:deobfuscate
   [ -f "$NOTES_CALLER_PWD/notes/sub/deep.md" ]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/sub/deep.md")" == *"# Deep"* ]]
 }
 
 
 @test "deobfuscate preserves file content" {
-  notes obfuscate
-  notes deobfuscate
+  notes names:obfuscate
+  notes names:deobfuscate
 
   [[ "$(cat "$NOTES_CALLER_PWD/notes/alpha.md")" == *"# Alpha"* ]]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/gamma.txt")" == *"# Gamma"* ]]
@@ -117,17 +117,17 @@ SH
 
 
 @test "deobfuscate fails without manifest" {
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -ne 0 ]
   [[ "$output" == *"no manifest found"* ]]
 }
 
 
 @test "deobfuscate dry-run shows plan without renaming" {
-  notes obfuscate
+  notes names:obfuscate
   id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  run notes deobfuscate -- --dry-run
+  run notes names:deobfuscate -- --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"alpha.md"* ]]
 
@@ -136,13 +136,13 @@ SH
 
 
 @test "deobfuscate ignores inherited usage_files without explicit IDs" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id beta_id gamma_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   beta_id=$(grep "beta.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   gamma_id=$(grep "gamma.txt" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  usage_files="$alpha_id" run notes deobfuscate -- --dry-run
+  usage_files="$alpha_id" run notes names:deobfuscate -- --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"$alpha_id → alpha.md"* ]]
   [[ "$output" == *"$beta_id → beta.md"* ]]
@@ -156,8 +156,8 @@ SH
   beta_before=$(git -C "$NOTES_CALLER_PWD" hash-object notes/beta.md)
   gamma_before=$(git -C "$NOTES_CALLER_PWD" hash-object notes/gamma.txt)
 
-  notes obfuscate
-  notes deobfuscate
+  notes names:obfuscate
+  notes names:deobfuscate
 
   [ "$(git -C "$NOTES_CALLER_PWD" hash-object notes/alpha.md)" = "$alpha_before" ]
   [ "$(git -C "$NOTES_CALLER_PWD" hash-object notes/beta.md)" = "$beta_before" ]
@@ -166,33 +166,33 @@ SH
 
 
 @test "deobfuscate does not install hooks" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscate"
 
-  notes deobfuscate
+  notes names:deobfuscate
 
   [ ! -d "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d" ]
 }
 
 
 @test "deobfuscate dry-run does not install hook" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscate"
 
-  notes deobfuscate -- --dry-run
+  notes names:deobfuscate -- --dry-run
 
   [ ! -d "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d" ]
 }
 
 
 @test "deobfuscate restores names without staging" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
-  notes deobfuscate
+  notes names:deobfuscate
 
   # Working tree has readable names
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
@@ -206,12 +206,12 @@ SH
 
 
 @test "deobfuscate with args only processes specified IDs" {
-  notes obfuscate
+  notes names:obfuscate
 
   local id_alpha
   id_alpha=$(grep 'alpha.md' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  notes deobfuscate "$id_alpha"
+  notes names:deobfuscate "$id_alpha"
 
   # alpha should be restored
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
@@ -224,7 +224,7 @@ SH
 
 
 @test "scoped deobfuscate derives an ID without calling basename" {
-  notes obfuscate
+  notes names:obfuscate
 
   local alpha_id mock_bin real_basename blocked_log
   alpha_id=$(grep 'alpha.md' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
@@ -246,7 +246,7 @@ BASH
     BLOCKED_BASENAME_ARG="$alpha_id" \
     BLOCKED_COMMAND_LOG="$blocked_log" \
     REAL_BASENAME="$real_basename" \
-    run notes deobfuscate "notes/$alpha_id"
+    run notes names:deobfuscate "notes/$alpha_id"
 
   [ "$status" -eq 0 ]
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
@@ -255,13 +255,13 @@ BASH
 
 
 @test "scoped deobfuscate keeps a trailing-slash path scoped" {
-  notes obfuscate
+  notes names:obfuscate
 
   local alpha_id beta_id
   alpha_id=$(grep 'alpha.md' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   beta_id=$(grep 'beta.md' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  notes deobfuscate "notes/$alpha_id/"
+  notes names:deobfuscate "notes/$alpha_id/"
 
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
   [ -f "$NOTES_CALLER_PWD/notes/$beta_id" ]
@@ -270,13 +270,13 @@ BASH
 
 
 @test "scoped deobfuscate keeps a slash-only path scoped" {
-  notes obfuscate
+  notes names:obfuscate
 
   local alpha_id beta_id
   alpha_id=$(grep 'alpha.md' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   beta_id=$(grep 'beta.md' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  run notes deobfuscate "////"
+  run notes names:deobfuscate "////"
 
   [ "$status" -eq 0 ]
   [ -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
@@ -287,16 +287,16 @@ BASH
 
 
 @test "deobfuscate with args warns on unknown ID" {
-  notes obfuscate
+  notes names:obfuscate
 
-  run notes deobfuscate nonexistent123
+  run notes names:deobfuscate nonexistent123
   [ "$status" -eq 0 ]
   [[ "$output" == *"Nothing to deobfuscate"* ]] || [[ "$output" == *"Warning: unknown"* ]]
 }
 
 
 @test "deobfuscate scoped sets assume-unchanged only on deobfuscated IDs" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
 
@@ -305,7 +305,7 @@ BASH
   beta_id=$(grep "beta.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
   # Deobfuscate only alpha
-  notes deobfuscate "$alpha_id"
+  notes names:deobfuscate "$alpha_id"
 
   # alpha's obfuscated ID should be assume-unchanged
   run git -C "$NOTES_CALLER_PWD" ls-files -v "notes/$alpha_id"
@@ -324,7 +324,7 @@ BASH
   # file existed yet, so every base_hash lookup returned empty, which the
   # check treated as dirty. That forced users straight to --force on first
   # run, training them to bypass the protection forever.
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   [ -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
@@ -333,7 +333,7 @@ BASH
   echo "stale readable from before the upgrade" > "$NOTES_CALLER_PWD/notes/alpha.md"
   rm -f "$NOTES_CALLER_PWD/.git/info/notes-obfuscation-state"
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   # The readable was overwritten with the obfuscated content (the protection
   # is opt-in only after the state file exists; on the upgrade run we trust
@@ -347,13 +347,13 @@ BASH
 
 
 @test "deobfuscate refuses dirty readable note with recorded base hash" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
 
-  notes deobfuscate
+  notes names:deobfuscate
   echo "local edit" >> "$NOTES_CALLER_PWD/notes/alpha.md"
 
   # Simulate unlock/pull restoring the obfuscated source while the readable
@@ -361,7 +361,7 @@ BASH
   git -C "$NOTES_CALLER_PWD" update-index --no-assume-unchanged "notes/$alpha_id" 2>/dev/null || true
   git -C "$NOTES_CALLER_PWD" checkout -- "notes/$alpha_id"
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to overwrite dirty readable note"* ]]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/alpha.md")" == *"local edit"* ]]
@@ -374,19 +374,19 @@ BASH
   git -C "$NOTES_CALLER_PWD" config filter.prefix.smudge cat
   printf 'notes/???????? filter=prefix\n' > "$NOTES_CALLER_PWD/.gitattributes"
 
-  notes obfuscate
+  notes names:obfuscate
   local beta_id
   beta_id=$(grep "beta.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate with tracked-path filter"
-  notes deobfuscate
+  notes names:deobfuscate
 
   # Simulate checkout restoring the filtered obfuscated source while the clean
   # generated readable remains on disk.
   git -C "$NOTES_CALLER_PWD" update-index --no-assume-unchanged "notes/$beta_id"
   git -C "$NOTES_CALLER_PWD" checkout -- "notes/$beta_id"
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$output" != *"refusing to overwrite dirty readable note"* ]]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/beta.md")" == clean:* ]]
@@ -394,19 +394,19 @@ BASH
 
 
 @test "deobfuscate refreshes clean stale readable when state row is missing but base ref matches" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id base_ref state
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate v1"
   base_ref=$(git -C "$NOTES_CALLER_PWD" rev-parse HEAD)
 
-  notes deobfuscate
+  notes names:deobfuscate
   state="$NOTES_CALLER_PWD/.git/info/notes-obfuscation-state"
   [ -f "$state" ]
 
   echo "# Alpha v2" > "$NOTES_CALLER_PWD/notes/alpha.md"
-  notes obfuscate alpha.md
+  notes names:obfuscate alpha.md
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate v2"
 
   # Simulate a partial/old state file after pull: alpha.md is still the clean
@@ -417,7 +417,7 @@ BASH
   grep -v "^${alpha_id}"$'\t' "$state" > "$state.tmp"
   mv "$state.tmp" "$state"
 
-  NOTES_DEOBFUSCATE_BASE_REF="$base_ref" run notes deobfuscate
+  NOTES_DEOBFUSCATE_BASE_REF="$base_ref" run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/alpha.md")" == *"# Alpha v2"* ]]
   [ ! -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
@@ -426,14 +426,14 @@ BASH
 
 
 @test "deobfuscate --force intentionally overwrites dirty readable note" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   [ -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
 
   echo "local edit" > "$NOTES_CALLER_PWD/notes/alpha.md"
 
-  run notes deobfuscate -- --force
+  run notes names:deobfuscate -- --force
   [ "$status" -eq 0 ]
 
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
@@ -443,18 +443,18 @@ BASH
 
 
 @test "deobfuscate ignores inherited usage_force without explicit --force" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
 
-  notes deobfuscate
+  notes names:deobfuscate
   echo "local edit" >> "$NOTES_CALLER_PWD/notes/alpha.md"
   git -C "$NOTES_CALLER_PWD" update-index --no-assume-unchanged "notes/$alpha_id" 2>/dev/null || true
   git -C "$NOTES_CALLER_PWD" checkout -- "notes/$alpha_id"
 
-  usage_force=true run notes deobfuscate
+  usage_force=true run notes names:deobfuscate
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to overwrite dirty readable note"* ]]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/alpha.md")" == *"local edit"* ]]
@@ -462,7 +462,7 @@ BASH
 
 
 @test "deobfuscate reports suppression index failures" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
 
@@ -485,7 +485,7 @@ SH
   export PATH="$mock_bin:$PATH"
   export REAL_GIT="$real_git"
   export GIT_MOCK_LOG="$BATS_TEST_TMPDIR/git-mock.log"
-  run notes deobfuscate
+  run notes names:deobfuscate
 
   grep -Fq "update-index" "$GIT_MOCK_LOG"
   [ "$status" -eq 0 ]
@@ -494,11 +494,11 @@ SH
 
 
 @test "deobfuscate batches full suppression index updates" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
-  notes deobfuscate
-  notes obfuscate
+  notes names:deobfuscate
+  notes names:obfuscate
 
   local mock_bin="$BATS_TEST_TMPDIR/mock-bin"
   local count_file="$BATS_TEST_TMPDIR/update-index-count"
@@ -518,7 +518,7 @@ SH
   chmod +x "$mock_bin/git"
   : > "$count_file"
 
-  PATH="$mock_bin:$PATH" REAL_GIT="$real_git" GIT_UPDATE_INDEX_COUNT="$count_file" notes deobfuscate
+  PATH="$mock_bin:$PATH" REAL_GIT="$real_git" GIT_UPDATE_INDEX_COUNT="$count_file" notes names:deobfuscate
 
   # One batch clears IDs recorded in state and one sets all manifest IDs.
   [ "$(wc -l < "$count_file" | tr -d ' ')" -eq 2 ]
@@ -537,9 +537,9 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "use non-ASCII notes directory"
 
-  notes obfuscate --dir "$notes_dir"
+  notes names:obfuscate --dir "$notes_dir"
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate custom directory"
-  notes deobfuscate --dir "$notes_dir"
+  notes names:deobfuscate --dir "$notes_dir"
 
   local id relpath
   while IFS=$'\t' read -r id relpath; do
@@ -550,10 +550,10 @@ SH
 
 
 @test "deobfuscate clears stale indexed IDs when state also names missing IDs" {
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
-  notes deobfuscate
+  notes names:deobfuscate
 
   local alpha_id state
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
@@ -565,7 +565,7 @@ SH
   mv "$NOTES_CALLER_PWD/notes/.manifest.tmp" "$NOTES_CALLER_PWD/notes/.manifest"
   printf 'deadbeef\tmissing.md\tmissing-hash\n' >> "$state"
 
-  notes deobfuscate
+  notes names:deobfuscate
 
   run git -C "$NOTES_CALLER_PWD" ls-files -v "notes/$alpha_id"
   [[ "$output" == H* ]]
@@ -574,14 +574,14 @@ SH
 
 
 @test "deobfuscate allows identical readable note copy" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   [ -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
 
   cp "$NOTES_CALLER_PWD/notes/$alpha_id" "$NOTES_CALLER_PWD/notes/alpha.md"
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -eq 0 ]
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
   [[ "$(cat "$NOTES_CALLER_PWD/notes/alpha.md")" == *"# Alpha"* ]]
@@ -595,7 +595,7 @@ SH
   # recording state, so those successfully-renamed files had no recorded base
   # hash -- and the next post-pull update of any of them would be refused
   # without --force, even though the user did nothing wrong.
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id beta_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   beta_id=$(grep "beta.md"  "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
@@ -603,7 +603,7 @@ SH
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
 
   # Establish state-file invariant for both files.
-  notes deobfuscate
+  notes names:deobfuscate
   local state="$NOTES_CALLER_PWD/.git/info/notes-obfuscation-state"
   [ -f "$state" ]
 
@@ -628,7 +628,7 @@ SH
   # mismatch triggers the rename path); beta refuses on the dirty check.
   rm -f "$NOTES_CALLER_PWD/notes/alpha.md"
 
-  run notes deobfuscate
+  run notes names:deobfuscate
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to overwrite dirty readable note"* ]]
   # Alpha was renamed despite beta's failure...
@@ -650,13 +650,13 @@ SH
   #   (a) re-recording an id appends a new row instead of rewriting the file
   #   (b) the lookup semantic takes the *last* matching row, so newer writes
   #       shadow older ones (which is what makes append-only safe).
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   git -C "$NOTES_CALLER_PWD" add -A notes
   git -C "$NOTES_CALLER_PWD" commit -q -m "obfuscate"
 
-  notes deobfuscate
+  notes names:deobfuscate
   local state="$NOTES_CALLER_PWD/.git/info/notes-obfuscation-state"
   [ -f "$state" ]
 
@@ -672,7 +672,7 @@ SH
   echo "local edit" >> "$NOTES_CALLER_PWD/notes/alpha.md"
   git -C "$NOTES_CALLER_PWD" update-index --no-assume-unchanged "notes/$alpha_id" 2>/dev/null || true
   git -C "$NOTES_CALLER_PWD" checkout -- "notes/$alpha_id"
-  notes deobfuscate -- --force
+  notes names:deobfuscate -- --force
 
   local rows_after alpha_rows_after
   rows_after=$(wc -l < "$state" | tr -d ' ')

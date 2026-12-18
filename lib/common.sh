@@ -47,7 +47,7 @@ encryption_unlocked() {
 
 require_initialized() {
   if ! is_initialized; then
-    echo "Error: git-crypt not initialized. Run: notes setup" >&2
+    echo "Error: git-crypt not initialized. Run: notes repo setup" >&2
     exit 1
   fi
 }

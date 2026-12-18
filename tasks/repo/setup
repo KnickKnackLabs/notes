@@ -5,7 +5,7 @@
 #USAGE flag "--pattern <pattern>" var=#true default="" help="Gitattributes patterns to encrypt (default: <dir>/**)"
 #USAGE flag "--dir <dir>" default="notes" help="Notes directory relative to repo root"
 #USAGE flag "--unlock" default=#false help="Unlock after setup (for joining an existing repo)"
-#USAGE example "notes setup --yes" header="Initialize managed encryption without prompting"
+#USAGE example "notes repo setup --yes" header="Initialize managed encryption without prompting"
 set -euo pipefail
 
 source "$MISE_CONFIG_ROOT/lib/common.sh"
@@ -78,7 +78,7 @@ if ! require_tracked_plaintext_setup_ready \
 fi
 rm -f "$tracked_readable_snapshot"
 
-setup_confirmation_message="notes setup will initialize/update git-crypt, .gitattributes, $NOTES_DIR/.manifest, and git hooks for $NOTES_DIR/ in this repo."
+setup_confirmation_message="notes repo setup will initialize/update git-crypt, .gitattributes, $NOTES_DIR/.manifest, and git hooks for $NOTES_DIR/ in this repo."
 if [ "$tracked_readable_count" -gt 0 ]; then
   setup_confirmation_message="$setup_confirmation_message It will prepare $tracked_readable_count tracked plaintext note(s) for forward encryption."
 fi
@@ -103,7 +103,7 @@ unlocked_before_mutation=false
 if [ "${usage_unlock:-false}" = "true" ] && $repo_was_initialized; then
   echo ""
   echo "Unlocking..."
-  cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q unlock
+  cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q repo:unlock
   unlocked_before_mutation=true
 fi
 
@@ -128,7 +128,7 @@ if [ ${#keys[@]} -gt 0 ]; then
   if [ "$skipped" -gt 0 ]; then
     echo ""
     echo "  $skipped key(s) skipped. Import them first: gpg --import <pubkey.asc>"
-    echo "  Then run: notes add-user --gpg-key <fingerprint>"
+    echo "  Then run: notes access add-user --gpg-key <fingerprint>"
   fi
 fi
 
@@ -155,7 +155,7 @@ if [ "${usage_unlock:-false}" = "true" ]; then
   if ! $unlocked_before_mutation; then
     echo ""
     echo "Unlocking..."
-    cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q unlock
+    cd "$MISE_CONFIG_ROOT" && NOTES_CALLER_PWD="$TARGET_DIR" mise run -q repo:unlock
   fi
   echo ""
   echo "Done! Repo is set up and unlocked."
@@ -174,12 +174,12 @@ else
   echo ""
   echo "Done! Next steps:"
   if [ "$has_encrypted_notes" = "true" ]; then
-    echo "  1. Unlock the repo:  notes unlock"
-    echo "  2. Check status:     notes status"
+    echo "  1. Unlock the repo:  notes repo unlock"
+    echo "  2. Check status:     notes repo status"
     echo ""
     echo "  This repo already has encrypted notes."
-    echo "  Run 'notes unlock' to decrypt them (requires your GPG key)."
-    echo "  Or re-run setup with --unlock: notes setup --unlock"
+    echo "  Run 'notes repo unlock' to decrypt them (requires your GPG key)."
+    echo "  Or re-run setup with --unlock: notes repo setup --unlock"
   elif [ "$tracked_readable_count" -gt 0 ]; then
     echo "  1. Stage attributes: git add .gitattributes"
     echo "  2. Stage notes:      notes stage --all"
@@ -188,7 +188,7 @@ else
     echo "Existing tracked notes need a one-time Notes stage so Git reapplies"
     echo "the new encryption filter and the commit hook obfuscates their names."
   else
-    echo "  1. Check status:     notes status"
+    echo "  1. Check status:     notes repo status"
     echo "  2. Commit the setup: git add .gitattributes .git-crypt && git commit"
     echo "  3. Place files in encrypted paths — they encrypt on push"
     echo ""

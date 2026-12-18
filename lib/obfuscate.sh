@@ -30,7 +30,7 @@ Error: refusing to obfuscate '$relpath' — basename looks like an obfuscated id
   Re-obfuscating would create a duplicate blob under a fresh random id and
   hide the underlying problem. Fix the manifest first, then retry.
 
-  Diagnose with: notes status, notes changes
+  Diagnose with: notes repo status, notes changes
 EOF
     return 1
   fi

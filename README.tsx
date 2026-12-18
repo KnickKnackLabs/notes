@@ -25,7 +25,7 @@ import {
 } from "readme";
 
 const REPO_DIR = resolve(import.meta.dirname);
-const TASK_DIR = join(REPO_DIR, ".mise/tasks");
+const TASK_DIR = join(REPO_DIR, "tasks");
 const TEST_DIR = join(REPO_DIR, "test");
 
 function read(path: string): string {
@@ -62,14 +62,16 @@ function countTests(): number {
 
 function configuredLintBadge(): string {
   const miseToml = read(join(REPO_DIR, "mise.toml"));
-  const block = miseToml.match(/\[_\.codebase\][\s\S]*?lint\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? "";
+  const block =
+    miseToml.match(/\[_\.codebase\][\s\S]*?lint\s*=\s*\[([\s\S]*?)\]/)?.[1] ??
+    "";
   const configured = [...block.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   return configured.length === 1 && configured[0].startsWith("@")
     ? configured[0]
     : `${configured.length}`;
 }
 
-for (const task of ["setup", "new", "search", "changes", "commit", "diff"]) {
+for (const task of ["repo/setup", "new", "search", "read", "changes", "commit", "diff"]) {
   if (!existsSync(join(TASK_DIR, task))) {
     throw new Error(`README workflow references missing task: ${task}`);
   }
@@ -88,36 +90,40 @@ const readme = (
       />
       <Raw>{`\n\n`}</Raw>
       <Heading level={1}>notes</Heading>
-      <Paragraph><Bold>Collective memory, encrypted.</Bold></Paragraph>
+      <Paragraph>
+        <Bold>Collective memory, encrypted.</Bold>
+      </Paragraph>
       <Badges>
-        <Badge label="tests" value={`${testCount}`} color="brightgreen" href="test/" />
+        <Badge
+          label="tests"
+          value={`${testCount}`}
+          color="brightgreen"
+          href="test/"
+        />
         <Badge label="lints" value={lintBadge} color="blue" />
         <Badge label="license" value="MIT" color="blue" href="LICENSE" />
       </Badges>
     </Center>
 
     <Paragraph>
-      Write normal Markdown under <Code>notes/</Code>.
-      Notes keeps readable names in your working tree while Git stores encrypted
-      content under opaque filenames. Explicit commands handle the moments where
-      those two views meet: setup, review, staging, commits, and conflicts.
+      Write normal Markdown under <Code>notes/</Code>. Notes keeps readable
+      names in your working tree while Git stores encrypted content under opaque
+      filenames. Explicit commands handle the moments where those two views
+      meet: setup, review, staging, commits, and conflicts.
     </Paragraph>
 
     <Section title="Install">
       <Paragraph>Install the command for your user:</Paragraph>
       <CodeBlock lang="bash">{`shiv install notes`}</CodeBlock>
-      <Paragraph>Or declare it for a project:</Paragraph>
+      <Paragraph>Or add the Shiv plugin to your project's <Code>mise.toml</Code>:</Paragraph>
       <CodeBlock lang="toml">{`[plugins]
-shiv = "https://github.com/KnickKnackLabs/vfox-shiv"
-
-[tools]
-"shiv:notes" = "0.9"`}</CodeBlock>
-      <CodeBlock lang="bash">{`mise install`}</CodeBlock>
+shiv = "https://github.com/KnickKnackLabs/vfox-shiv"`}</CodeBlock>
+      <CodeBlock lang="bash">{`mise use shiv:notes`}</CodeBlock>
     </Section>
 
     <Section title="Run">
       <CodeBlock lang="bash">{`# Initialize encrypted notes and install the Git hooks.
-notes setup --yes
+notes repo setup --yes
 
 # Work with ordinary Markdown.
 notes new --slug project-plan --title "Project plan" --tags planning
@@ -132,20 +138,44 @@ notes diff HEAD~1..HEAD`}</CodeBlock>
 
     <Details summary="Operational notes">
       <List>
-        <Item>Join an existing encrypted repo with <Code>notes setup --yes --unlock</Code>.</Item>
-        <Item><Code>setup</Code>, <Code>lock</Code>, <Code>install-hooks</Code>, and <Code>unlock --force</Code> require explicit confirmation.</Item>
-        <Item>Prefer <Code>notes commit</Code> for note-only work; use <Code>notes stage</Code> when you need manual Git control.</Item>
-        <Item><Code>notes read</Code> strips YAML frontmatter by default; use <Code>--with-frontmatter</Code> to preserve the exact source or <Code>--json</Code> for parsed components. Proposed tail blocks remain ordinary body Markdown until their convention is settled.</Item>
-        <Item>Before publishing a ref, run <Code>notes verify-blobs --ref HEAD --strict</Code> to prove its managed blobs are encrypted and local note changes are absent.</Item>
-        <Item><Code>notes lock</Code> currently locks every git-crypt path in the repository, not only <Code>notes/</Code>.</Item>
-        <Item>Use <Code>notes conflicts</Code> or <Code>notes merge --dry-run</Code> to materialize readable conflict artifacts.</Item>
+        <Item>
+          Join an existing encrypted repo with{" "}
+          <Code>notes repo setup --yes --unlock</Code>.
+        </Item>
+        <Item>
+          <Code>repo setup</Code>, <Code>repo lock</Code>, <Code>hooks install</Code>,
+          and <Code>repo unlock --force</Code> require explicit confirmation.
+        </Item>
+        <Item>
+          Prefer <Code>notes commit</Code> for note-only work; use{" "}
+          <Code>notes stage</Code> when you need manual Git control.
+        </Item>
+        <Item>
+          <Code>notes read</Code> strips YAML frontmatter by default; use{" "}
+          <Code>--with-frontmatter</Code> to preserve the exact source or{" "}
+          <Code>--json</Code> for parsed components. Proposed tail blocks remain
+          ordinary body Markdown until their convention is settled.
+        </Item>
+        <Item>
+          Before publishing a ref, run{" "}
+          <Code>notes repo verify-blobs --ref HEAD --strict</Code> to prove its
+          managed blobs are encrypted and local note changes are absent.
+        </Item>
+        <Item>
+          <Code>notes repo lock</Code> currently locks every git-crypt path in the
+          repository, not only <Code>notes/</Code>.
+        </Item>
+        <Item>
+          Use <Code>notes conflicts</Code> to write readable copies of the base
+          and both sides of each conflict.
+        </Item>
       </List>
     </Details>
 
     <Section title="Documentation">
       <Paragraph>
-        Run <Code>notes --help</Code> for the complete command surface.
-        See <Link href="CONTRIBUTING.md">CONTRIBUTING.md</Link> for repository
+        Run <Code>notes --help</Code> for the complete command surface. See{" "}
+        <Link href="CONTRIBUTING.md">CONTRIBUTING.md</Link> for repository
         structure, encryption safety boundaries, and validation.
       </Paragraph>
     </Section>

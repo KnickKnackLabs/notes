@@ -17,7 +17,7 @@ abs_notes_dir="$TARGET_DIR/$notes_dir"
 manifest="$abs_notes_dir/.manifest"
 
 if [ ! -f "$manifest" ]; then
-  echo "No manifest found. Run 'notes obfuscate' first." >&2
+  echo "No manifest found. Run 'notes names obfuscate' first." >&2
   exit 1
 fi
 

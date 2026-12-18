@@ -20,7 +20,7 @@ setup() {
 # Core obfuscation, planning, staging, and path-safety behavior
 
 @test "obfuscate renames files to hex IDs" {
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"Obfuscated 3 file(s)"* ]]
 
@@ -36,7 +36,7 @@ setup() {
 
 
 @test "obfuscate creates extensionless files" {
-  notes obfuscate
+  notes names:obfuscate
 
   for f in "$NOTES_CALLER_PWD/notes/"*; do
     [ ! -f "$f" ] && continue
@@ -47,7 +47,7 @@ setup() {
 
 
 @test "obfuscate generates 8-char hex IDs" {
-  notes obfuscate
+  notes names:obfuscate
 
   while IFS=$'\t' read -r id name; do
     [[ "$id" =~ ^[0-9a-f]{8}$ ]]
@@ -56,7 +56,7 @@ setup() {
 
 
 @test "obfuscate preserves file content" {
-  notes obfuscate
+  notes names:obfuscate
 
   id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   [[ "$(cat "$NOTES_CALLER_PWD/notes/$id")" == *"# Alpha"* ]]
@@ -64,12 +64,12 @@ setup() {
 
 
 @test "obfuscate is idempotent" {
-  notes obfuscate
+  notes names:obfuscate
 
   manifest_before=$(cat "$NOTES_CALLER_PWD/notes/.manifest")
   files_before=$(ls "$NOTES_CALLER_PWD/notes/" | sort)
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"Nothing to obfuscate"* ]]
 
@@ -79,7 +79,7 @@ setup() {
 
 
 @test "obfuscate dry-run shows plan without renaming" {
-  run notes obfuscate --dry-run
+  run notes names:obfuscate --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"alpha.md"* ]]
 
@@ -89,12 +89,12 @@ setup() {
 
 
 @test "scoped obfuscate dry-run shows existing manifest ID for readable file" {
-  notes obfuscate
+  notes names:obfuscate
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  notes deobfuscate
+  notes names:deobfuscate
 
-  run notes obfuscate --dry-run alpha.md
+  run notes names:obfuscate --dry-run alpha.md
   [ "$status" -eq 0 ]
   [[ "$output" == *"alpha.md → $alpha_id"* ]]
   [[ "$output" != *"alpha.md → (will be assigned)"* ]]
@@ -105,10 +105,10 @@ setup() {
 
 
 @test "scoped obfuscate dry-run skips already-obfuscated IDs" {
-  notes obfuscate
+  notes names:obfuscate
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  run notes obfuscate --dry-run "$alpha_id"
+  run notes names:obfuscate --dry-run "$alpha_id"
   [ "$status" -eq 0 ]
   [[ "$output" != *"$alpha_id"* ]]
   [[ "$output" != *"will be assigned"* ]]
@@ -118,13 +118,13 @@ setup() {
 
 
 @test "obfuscate handles new files added after initial obfuscation" {
-  notes obfuscate
+  notes names:obfuscate
 
   echo -e "---\ntitle: Delta\n---\n# Delta" > "$NOTES_CALLER_PWD/notes/delta.md"
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "add delta"
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"delta.md"* ]]
   [[ "$output" == *"Obfuscated 1 file(s)"* ]]
@@ -135,16 +135,16 @@ setup() {
 
 
 @test "scoped obfuscate from deobfuscated state preserves manifest entries" {
-  notes obfuscate
+  notes names:obfuscate
   [ "$(wc -l < "$NOTES_CALLER_PWD/notes/.manifest" | tr -d ' ')" -eq 3 ]
   beta_id=$(grep $'\tbeta\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   gamma_id=$(grep $'\tgamma\.txt$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
   # Drop to deobfuscated state — all files at readable names, none at IDs.
-  notes deobfuscate
+  notes names:deobfuscate
 
   # Scoped obfuscate of just one file (simulates the pre-commit hook path).
-  run notes obfuscate alpha.md
+  run notes names:obfuscate alpha.md
   [ "$status" -eq 0 ]
 
   # Manifest must still have all three entries, and beta/gamma must keep their
@@ -162,14 +162,14 @@ setup() {
 
 
 @test "full obfuscate from fully-deobfuscated state preserves manifest entries" {
-  notes obfuscate
+  notes names:obfuscate
   [ "$(wc -l < "$NOTES_CALLER_PWD/notes/.manifest" | tr -d ' ')" -eq 3 ]
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  notes deobfuscate
+  notes names:deobfuscate
   # Full obfuscate with no args — should find all three readable files and
   # restore them to their known IDs without dropping manifest entries.
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   [ "$(wc -l < "$NOTES_CALLER_PWD/notes/.manifest" | tr -d ' ')" -eq 3 ]
   [ -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
@@ -183,7 +183,7 @@ setup() {
   git -C "$NOTES_CALLER_PWD" add -f notes/.manifest
   printf '33333333\tbeta.md\n' >> "$NOTES_CALLER_PWD/notes/.manifest"
 
-  notes obfuscate alpha.md
+  notes names:obfuscate alpha.md
 
   local staged_manifest staged_names working_manifest
   staged_manifest=$(git -C "$NOTES_CALLER_PWD" show :notes/.manifest)
@@ -206,7 +206,7 @@ setup() {
 
 
 @test "obfuscate refuses to overwrite an existing known-ID destination" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
@@ -216,7 +216,7 @@ setup() {
   local obfuscated_before
   obfuscated_before=$(cat "$NOTES_CALLER_PWD/notes/$alpha_id")
 
-  run notes obfuscate alpha.md
+  run notes names:obfuscate alpha.md
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to overwrite existing obfuscated path: $alpha_id"* ]]
@@ -226,14 +226,14 @@ setup() {
 
 
 @test "obfuscate refuses to replace a dangling known-ID symlink" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
   rm "$NOTES_CALLER_PWD/notes/$alpha_id"
   printf 'readable content\n' > "$NOTES_CALLER_PWD/notes/alpha.md"
   ln -s missing-target "$NOTES_CALLER_PWD/notes/$alpha_id"
 
-  run notes obfuscate alpha.md
+  run notes names:obfuscate alpha.md
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to overwrite existing obfuscated path: $alpha_id"* ]]
@@ -244,13 +244,13 @@ setup() {
 
 
 @test "obfuscate refuses a manifest ID shared by planned readable paths" {
-  notes obfuscate
+  notes names:obfuscate
   local alpha_id
   alpha_id=$(grep $'\talpha\.md$' "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
-  notes deobfuscate
+  notes names:deobfuscate
   printf '%s\tbeta.md\n' "$alpha_id" >> "$NOTES_CALLER_PWD/notes/.manifest"
 
-  run notes obfuscate alpha.md beta.md
+  run notes names:obfuscate alpha.md beta.md
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"manifest ID '$alpha_id' maps to multiple readable paths"* ]]
@@ -300,7 +300,7 @@ SH
     chmod +x "$mock_bin/$command"
   done
 
-  PATH="$mock_bin:$PATH" OBFUSCATE_CALL_LOG="$call_log" run notes obfuscate
+  PATH="$mock_bin:$PATH" OBFUSCATE_CALL_LOG="$call_log" run notes names:obfuscate
 
   local awk_calls grep_calls basename_calls add_calls rm_calls
   awk_calls=$(grep -c '^awk$' "$call_log" || true)
@@ -321,9 +321,9 @@ SH
 
 @test "scoped obfuscate reads the indexed manifest once and batches staging" {
   local mock_bin command real_command call_log
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
-  notes deobfuscate
+  notes names:deobfuscate
 
   mock_bin="$BATS_TEST_TMPDIR/scoped-obfuscate-count-bin"
   call_log="$BATS_TEST_TMPDIR/scoped-obfuscate-calls"
@@ -338,7 +338,7 @@ SH
   chmod +x "$mock_bin/git"
 
   PATH="$mock_bin:$PATH" OBFUSCATE_CALL_LOG="$call_log" run \
-    notes obfuscate alpha.md beta.md
+    notes names:obfuscate alpha.md beta.md
 
   [ "$status" -eq 0 ]
   [ "$(grep -c $'^git\t.* cat-file --filters :notes/.manifest$' "$call_log" || true)" -eq 1 ]
@@ -348,14 +348,14 @@ SH
 
 
 @test "obfuscate removes stale entries for deleted files" {
-  notes obfuscate
+  notes names:obfuscate
   [ "$(wc -l < "$NOTES_CALLER_PWD/notes/.manifest" | tr -d ' ')" -eq 3 ]
 
   # Delete a file while deobfuscated
-  notes deobfuscate
+  notes names:deobfuscate
   rm "$NOTES_CALLER_PWD/notes/alpha.md"
 
-  notes obfuscate
+  notes names:obfuscate
 
   # Manifest should have 2 entries, not 3
   [ "$(wc -l < "$NOTES_CALLER_PWD/notes/.manifest" | tr -d ' ')" -eq 2 ]
@@ -364,13 +364,13 @@ SH
 
 
 @test "obfuscate handles renamed files as delete + new" {
-  notes obfuscate
+  notes names:obfuscate
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  notes deobfuscate
+  notes names:deobfuscate
   mv "$NOTES_CALLER_PWD/notes/alpha.md" "$NOTES_CALLER_PWD/notes/alpha-v2.md"
 
-  notes obfuscate
+  notes names:obfuscate
 
   # Old entry gone, new entry present
   ! grep -q "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest"
@@ -389,7 +389,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "add same-name files in subdirs"
 
-  notes obfuscate
+  notes names:obfuscate
 
   # Both should be in manifest with different IDs
   grep -q "a/foo.md" "$NOTES_CALLER_PWD/notes/.manifest"
@@ -414,11 +414,11 @@ SH
 
 
 @test "obfuscate reuses IDs from preserved manifest" {
-  notes obfuscate
+  notes names:obfuscate
   manifest_first=$(cat "$NOTES_CALLER_PWD/notes/.manifest")
 
-  notes deobfuscate
-  notes obfuscate
+  notes names:deobfuscate
+  notes names:obfuscate
 
   manifest_second=$(cat "$NOTES_CALLER_PWD/notes/.manifest")
   [ "$manifest_first" = "$manifest_second" ]
@@ -431,14 +431,14 @@ SH
 
 
 @test "obfuscate after deobfuscate renames files to their known IDs" {
-  notes obfuscate
+  notes names:obfuscate
   alpha_id=$(grep "alpha.md" "$NOTES_CALLER_PWD/notes/.manifest" | cut -f1)
 
-  notes deobfuscate
+  notes names:deobfuscate
   [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
   [ ! -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
 
-  notes obfuscate
+  notes names:obfuscate
   [ ! -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
   [ -f "$NOTES_CALLER_PWD/notes/$alpha_id" ]
 
@@ -453,7 +453,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "add subdir note"
 
-  notes obfuscate
+  notes names:obfuscate
 
   # Subdirectory should be gone (emptied and cleaned up)
   [ ! -d "$NOTES_CALLER_PWD/notes/sub" ]
@@ -474,7 +474,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "add nested note"
 
-  notes obfuscate
+  notes names:obfuscate
 
   [ ! -d "$NOTES_CALLER_PWD/notes/a" ]
   grep -q "a/b/c/nested.md" "$NOTES_CALLER_PWD/notes/.manifest"
@@ -483,8 +483,8 @@ SH
 
 @test "obfuscate works without associative arrays (bash 3.2)" {
   # Verify no declare -A in task scripts or hook templates
-  ! grep -q 'declare -A' "$REPO_DIR/.mise/tasks/obfuscate"
-  ! grep -q 'declare -A' "$REPO_DIR/.mise/tasks/deobfuscate"
+  ! grep -q 'declare -A' "$REPO_DIR/tasks/names/obfuscate"
+  ! grep -q 'declare -A' "$REPO_DIR/tasks/names/deobfuscate"
   ! grep -q 'declare -A' "$REPO_DIR/hooks/obfuscation.template"
   ! grep -q 'declare -A' "$REPO_DIR/hooks/post-commit-deobfuscate.template"
 }
@@ -496,7 +496,7 @@ SH
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q -m "remove extras"
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   [[ "$output" == *"Obfuscated 1 file(s)"* ]]
 }
@@ -504,13 +504,13 @@ SH
 
 @test "obfuscate works when working tree is deobfuscated but index has obfuscated names" {
   # This is the state after deobfuscate
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
-  notes deobfuscate
+  notes names:deobfuscate
 
   # Now obfuscate should restore obfuscated names and stage them
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
 
   # All files should be obfuscated on disk
@@ -527,7 +527,7 @@ SH
 
 
 @test "obfuscate with args only processes specified files" {
-  notes obfuscate alpha.md beta.md
+  notes names:obfuscate alpha.md beta.md
 
   # Specified files should be obfuscated
   [ ! -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
@@ -543,7 +543,7 @@ SH
 
 
 @test "obfuscate with args handles notes-dir prefix" {
-  notes obfuscate notes/alpha.md
+  notes names:obfuscate notes/alpha.md
 
   [ ! -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
   [ -f "$NOTES_CALLER_PWD/notes/beta.md" ]
@@ -553,13 +553,13 @@ SH
 
 @test "obfuscate with args re-obfuscates known files" {
   # First obfuscate all, then deobfuscate
-  notes obfuscate
+  notes names:obfuscate
   git -C "$NOTES_CALLER_PWD" add -A
   git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
-  notes deobfuscate
+  notes names:deobfuscate
 
   # Re-obfuscate only one file
-  notes obfuscate alpha.md
+  notes names:obfuscate alpha.md
 
   # alpha should be obfuscated, others still readable
   [ ! -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
@@ -576,14 +576,14 @@ SH
 @test "obfuscate refuses files whose basename is an 8-hex id" {
   # Simulate the broken state we saw on den/fold through April 2026:
   # an obfuscated file exists on disk, but the manifest has lost its entry.
-  # Without this guard, `notes obfuscate` would treat the hex file as
+  # Without this guard, `notes names obfuscate` would treat the hex file as
   # unobfuscated, generate a fresh random id, and create a duplicate blob.
   mkdir -p "$NOTES_CALLER_PWD/notes"
   echo "---
 title: orphan" > "$NOTES_CALLER_PWD/notes/deadbeef"
   # No manifest entry for deadbeef — simulates the lost-mapping case
 
-  run notes obfuscate "deadbeef"
+  run notes names:obfuscate "deadbeef"
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to obfuscate"* ]]
   [[ "$output" == *"deadbeef"* ]]
@@ -594,7 +594,7 @@ title: orphan" > "$NOTES_CALLER_PWD/notes/deadbeef"
 
 
 @test "obfuscate refuses hex-named file in full scan mode" {
-  # Same guard, but via unscoped `notes obfuscate` (scans all files)
+  # Same guard, but via unscoped `notes names obfuscate` (scans all files)
   mkdir -p "$NOTES_CALLER_PWD/notes"
   cat > "$NOTES_CALLER_PWD/notes/alpha.md" <<EOT
 ---
@@ -604,7 +604,7 @@ alpha
 EOT
   echo "orphan" > "$NOTES_CALLER_PWD/notes/cafebabe"
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to obfuscate"* ]]
   [[ "$output" == *"cafebabe"* ]]
@@ -624,7 +624,7 @@ title: abc
 content
 EOT
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   # File was renamed to a real hex id (manifest has entry)
   [ -f "$NOTES_CALLER_PWD/notes/.manifest" ]
@@ -642,7 +642,7 @@ title: Dead Beef
 content
 EOT
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   grep -q "deadbeef.md" "$NOTES_CALLER_PWD/notes/.manifest"
 }
@@ -653,7 +653,7 @@ EOT
   mkdir -p "$NOTES_CALLER_PWD/notes/sub"
   echo "orphan" > "$NOTES_CALLER_PWD/notes/sub/cafebabe"
 
-  run notes obfuscate "sub/cafebabe"
+  run notes names:obfuscate "sub/cafebabe"
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to obfuscate"* ]]
   [[ "$output" == *"cafebabe"* ]]
@@ -686,7 +686,7 @@ title: deadbeef
 content
 EOT
 
-  run notes obfuscate "DEADBEEF"
+  run notes names:obfuscate "DEADBEEF"
   # Current behavior: uppercase passes through — guard doesn't fire, file
   # gets a fresh random obfuscated ID.
   [ "$status" -eq 0 ]
@@ -713,7 +713,7 @@ title: nine-char
 ---
 EOT
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -eq 0 ]
   # Both files got renamed to obfuscated IDs (guard didn't fire)
   [ ! -f "$NOTES_CALLER_PWD/notes/abcdef0" ]
@@ -738,7 +738,7 @@ title: real
 ---
 EOT
 
-  run notes obfuscate
+  run notes names:obfuscate
   [ "$status" -ne 0 ]
   [[ "$output" == *"refusing to obfuscate"* ]]
   # At least one of the two orphans is named in the error
@@ -761,7 +761,7 @@ exit 73
 SH
   chmod +x "$mock_bin/find"
 
-  PATH="$mock_bin:$PATH" run notes obfuscate
+  PATH="$mock_bin:$PATH" run notes names:obfuscate
 
   [ "$status" -ne 0 ]
   [[ "$output" == *"failed to enumerate readable note candidates"* ]]
@@ -774,7 +774,7 @@ SH
   local mock_bin="$BATS_TEST_TMPDIR/failing-xargs-bin"
   make_failing_xargs_overlay "$mock_bin"
 
-  PATH="$mock_bin:$PATH" run notes obfuscate alpha.md
+  PATH="$mock_bin:$PATH" run notes names:obfuscate alpha.md
 
   [ "$status" -eq 73 ]
   [[ "$output" == *"failed to parse variadic arguments"* ]]

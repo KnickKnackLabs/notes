@@ -126,7 +126,7 @@ load changes_test_helper
   [ "$status" -eq 0 ]
 }
 
-@test "notes suppress-refresh rebuilds stale exclude entries" {
+@test "notes repo suppress-refresh rebuilds stale exclude entries" {
   local repo_root exclude
   repo_root=$(git -C "$NOTES_CALLER_PWD" rev-parse --show-toplevel)
   exclude="$repo_root/.git/info/exclude"
@@ -138,7 +138,7 @@ notes/alpha.md
 $EXCLUDE_END
 EOF
 
-  run notes suppress-refresh
+  run notes repo:suppress-refresh
   [ "$status" -eq 0 ]
   [[ "$output" == *"Status suppression rebuilt"* ]]
   grep -q "# custom keep" "$exclude"
@@ -149,7 +149,7 @@ EOF
   [ -z "$output" ]
 }
 
-@test "notes suppress-refresh clears stale assume-unchanged IDs from deobfuscation state" {
+@test "notes repo suppress-refresh clears stale assume-unchanged IDs from deobfuscation state" {
   mkdir -p "$NOTES_CALLER_PWD/.git/info"
   printf 'stale old id\n' > "$NOTES_CALLER_PWD/notes/deadbeef"
   git -C "$NOTES_CALLER_PWD" add notes/deadbeef
@@ -161,7 +161,7 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" == h* ]]
 
-  run notes suppress-refresh
+  run notes repo:suppress-refresh
   [ "$status" -eq 0 ]
 
   run git -C "$NOTES_CALLER_PWD" ls-files -v notes/deadbeef

@@ -22,7 +22,7 @@ scope_all="${usage_all:-false}"
 dry_run="${usage_dry_run:-false}"
 
 if [ ! -f "$manifest" ]; then
-  echo "No manifest found. Run 'notes obfuscate' first." >&2
+  echo "No manifest found. Run 'notes names obfuscate' first." >&2
   exit 1
 fi
 require_readable_notes_state "$abs_notes_dir"
@@ -92,7 +92,7 @@ require_commit_hooks() {
 
   if [ ! -x "$dispatcher_pre" ] || [ ! -x "$dispatcher_post" ] || [ ! -x "$hook_pre" ] || [ ! -x "$hook_post" ]; then
     echo "Error: notes commit requires installed obfuscation/deobfuscation hooks." >&2
-    echo "Run: notes install-hooks" >&2
+    echo "Run: notes hooks install" >&2
     exit 1
   fi
 }
