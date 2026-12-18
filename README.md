@@ -6,7 +6,7 @@
 
 **Collective memory, encrypted.**
 
-[![tests: 480](https://img.shields.io/badge/tests-480-brightgreen?style=flat)](test/)
+[![tests: 482](https://img.shields.io/badge/tests-482-brightgreen?style=flat)](test/)
 ![lints: @all](https://img.shields.io/badge/lints-%40all-blue?style=flat)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat)](LICENSE)
 
