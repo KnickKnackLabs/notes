@@ -88,6 +88,10 @@ classify_obfuscation_candidates() {
       echo "Error: manifest ID '$id' maps to multiple readable paths" >&2
       return 1
     fi
+    if [ ! -f "$notes_dir/$relpath" ]; then
+      echo "Error: note not found: $notes_dir/$relpath" >&2
+      return 1
+    fi
     if [ "$kind" = "known" ] && { [ -e "$notes_dir/$id" ] || [ -L "$notes_dir/$id" ]; }; then
       echo "Error: refusing to overwrite existing obfuscated path: $id" >&2
       return 1
@@ -116,7 +120,6 @@ build_obfuscation_plan() {
     local relpath
     for relpath in "${scoped_files[@]}"; do
       [[ "$relpath" == ".manifest" ]] && continue
-      [ -f "$notes_dir/$relpath" ] || continue
       printf '%s\n' "$relpath" >> "$candidates"
     done
   else

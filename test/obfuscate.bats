@@ -526,6 +526,15 @@ SH
 }
 
 
+@test "obfuscate rejects missing files before renaming any notes" {
+  run notes names:obfuscate alpha.md missing.md
+
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"note not found: "*"notes/missing.md"* ]]
+  [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
+  git -C "$NOTES_CALLER_PWD" diff --cached --quiet
+}
+
 @test "obfuscate with args only processes specified files" {
   notes names:obfuscate alpha.md beta.md
 

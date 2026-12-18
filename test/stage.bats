@@ -8,9 +8,7 @@ load changes_test_helper
 setup() {
   setup_changes_fixture
   export TARGET_DIR="$NOTES_CALLER_PWD"
-  install_encryption_hook
-  install_obfuscation_hook
-  install_double_tracking_hook
+  install_notes_hooks
 }
 
 # ── stage via git add -f ─────────────────────────────────────
@@ -147,6 +145,22 @@ SH
   [[ "$output" == *"pre-commit hooks are missing or stale"* ]]
   run git -C "$NOTES_CALLER_PWD" diff --cached --name-only
   [ -z "$output" ]
+}
+
+@test "notes stage requires the installed hook libraries to match the package" {
+  local library="$NOTES_CALLER_PWD/.git/hooks/notes/names.sh"
+  printf '\n# stale\n' >> "$library"
+  echo "# Alpha modified" > "$NOTES_CALLER_PWD/notes/alpha.md"
+
+  run notes stage alpha.md
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"pre-commit hooks are missing or stale"* ]]
+  git -C "$NOTES_CALLER_PWD" diff --cached --quiet
+
+  notes hooks:install --yes
+  notes stage alpha.md
+  git -C "$NOTES_CALLER_PWD" commit -q -m "repaired hook libraries"
+  [ -f "$NOTES_CALLER_PWD/notes/alpha.md" ]
 }
 
 @test "notes stage refuses a dispatcher that does not run required fragments" {
@@ -318,10 +332,6 @@ SH
 }
 
 @test "notes stage: deleted note stages manifest update in same commit" {
-  source "$REPO_DIR/lib/hooks.sh"
-  install_obfuscation_hook
-  install_deobfuscation_hook
-
   local alpha_id
   alpha_id=$(manifest_id_for_name "$MANIFEST" "alpha.md")
   rm "$NOTES_CALLER_PWD/notes/alpha.md"
@@ -544,10 +554,6 @@ SH
 }
 
 @test "notes stage: path-limited stage does not leak unselected new manifest entry through pre-commit hook" {
-  source "$REPO_DIR/lib/hooks.sh"
-  install_obfuscation_hook
-  install_deobfuscation_hook
-
   echo "# Gamma" > "$NOTES_CALLER_PWD/notes/gamma.md"
   printf 'cccccccc\tgamma.md\n' >> "$MANIFEST"
   echo "# Alpha modified" > "$NOTES_CALLER_PWD/notes/alpha.md"

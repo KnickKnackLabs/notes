@@ -6,61 +6,29 @@
 #USAGE example "notes names obfuscate --dry-run" header="Preview all filename obfuscation"
 set -euo pipefail
 
-source "$MISE_CONFIG_ROOT/lib/common.sh"
-source "$MISE_CONFIG_ROOT/lib/obfuscate.sh"
-source "$MISE_CONFIG_ROOT/lib/suppress.sh"
+source "$MISE_CONFIG_ROOT/lib/names.sh"
 notes_dir="${usage_dir:-notes}"
 abs_notes_dir="$TARGET_DIR/$notes_dir"
-manifest="$abs_notes_dir/.manifest"
 
 if [ ! -d "$abs_notes_dir" ]; then
   echo "Error: notes directory not found: $abs_notes_dir" >&2
   exit 1
 fi
 
-# Parse variadic args safely (mise wraps multi-word args in single quotes).
-# xargs respects shell quoting so spaces in filenames work correctly.
-# Limitation: backslashes in filenames are treated as escape characters by xargs.
-ARGS=()
+work_dir=$(mktemp -d)
+trap 'rm -rf "$work_dir"' EXIT
+plan="$work_dir/plan"
+files=()
 if [ -n "${usage_files:-}" ]; then
-  args_snapshot=$(mktemp) || { echo "Error: failed to create argument snapshot" >&2; exit 1; }
-  parse_status=0
-  parse_variadic_args "$usage_files" > "$args_snapshot" || parse_status=$?
-  if [ "$parse_status" -ne 0 ]; then
-    rm -f "$args_snapshot"
-    exit "$parse_status"
-  fi
+  parse_variadic_args "$usage_files" > "$work_dir/args"
   while IFS= read -r arg; do
-    # Strip notes_dir prefix if provided (e.g. "notes/alpha.md" → "alpha.md")
     arg="${arg#"${notes_dir}/"}"
     [ -z "$arg" ] && continue
-    ARGS+=("$arg")
-  done < "$args_snapshot"
-  rm -f "$args_snapshot"
+    files+=("$arg")
+  done < "$work_dir/args"
 fi
 
-plan=$(mktemp) || {
-  echo "Error: failed to create obfuscation plan" >&2
-  exit 1
-}
-renamed=$(mktemp) || {
-  rm -f "$plan"
-  echo "Error: failed to create rename result" >&2
-  exit 1
-}
-indexed_manifest=$(mktemp) || {
-  rm -f "$plan" "$renamed"
-  echo "Error: failed to create manifest snapshot" >&2
-  exit 1
-}
-staged_manifest=$(mktemp) || {
-  rm -f "$plan" "$renamed" "$indexed_manifest"
-  echo "Error: failed to create staged manifest" >&2
-  exit 1
-}
-trap 'rm -f "$plan" "$renamed" "$indexed_manifest" "$staged_manifest"' EXIT
-
-if ! build_obfuscation_plan "$abs_notes_dir" "$plan" ${ARGS[@]+"${ARGS[@]}"}; then
+if ! build_obfuscation_plan "$abs_notes_dir" "$plan" ${files[@]+"${files[@]}"}; then
   echo "Error: obfuscation planning failed" >&2
   exit 1
 fi
@@ -76,103 +44,6 @@ if [ "${usage_dry_run:-}" = "true" ]; then
   exit 0
 fi
 
-scoped_mode=false
-[ ${#ARGS[@]} -gt 0 ] && scoped_mode=true
-
-# Clear status suppression so git sees the real state for staging. The plan
-# already contains each known ID, avoiding another manifest classification pass.
-if $scoped_mode; then
-  scoped_ids=()
-  while IFS=$'\t' read -r kind id relpath; do
-    [ "$kind" = "known" ] && scoped_ids+=("$id")
-  done < "$plan"
-  [ ${#scoped_ids[@]} -gt 0 ] && clear_status_suppression \
-    "$abs_notes_dir" ${scoped_ids[@]+"${scoped_ids[@]}"}
-else
-  clear_status_suppression "$abs_notes_dir"
-fi
-
-# Apply the precomputed plan via Layer 1.
-# Exit codes: 0=success, 2=nothing to do, 1=error.
-if apply_obfuscation_plan "$abs_notes_dir" "$plan" "$scoped_mode" > "$renamed"; then
-  rc=0
-else
-  rc=$?
-fi
-if [ "$rc" -eq 2 ]; then
-  echo "Nothing to obfuscate."
-  exit 0
-elif [ "$rc" -ne 0 ]; then
-  echo "Error: obfuscation failed" >&2
-  exit "$rc"
-fi
-
-# Stage all renamed paths in two Git calls instead of once per note.
-obfuscated_paths=()
-readable_paths=()
-new_count=0
-while IFS=$'\t' read -r relpath id; do
-  obfuscated_paths+=("$notes_dir/$id")
-  readable_paths+=("$notes_dir/$relpath")
-  echo "  $relpath → $id"
-  new_count=$((new_count + 1))
-done < "$renamed"
-
-git -C "$TARGET_DIR" add --sparse -- ${obfuscated_paths[@]+"${obfuscated_paths[@]}"}
-git -C "$TARGET_DIR" rm --cached --quiet --ignore-unmatch -- \
-  ${readable_paths[@]+"${readable_paths[@]}"}
-
-# Full mode always owns the complete manifest. Scoped mode stages it only when
-# a renamed mapping is absent from the index, preventing unrelated unstaged
-# mappings from leaking while preserving manifest changes already selected by
-# notes stage.
-stage_manifest=false
-if ! $scoped_mode; then
-  stage_manifest=true
-else
-  if ! git -C "$TARGET_DIR" cat-file --filters \
-    ":$notes_dir/.manifest" > "$indexed_manifest" 2>/dev/null; then
-    : > "$indexed_manifest"
-  fi
-  if ! awk -F '\t' -v renamed="$renamed" '
-    FILENAME != renamed {
-      entries[$1 FS $2] = 1
-      next
-    }
-    !(($2 FS $1) in entries) { missing = 1 }
-    END { exit missing ? 1 : 0 }
-  ' "$indexed_manifest" "$renamed"; then
-    stage_manifest=true
-  fi
-fi
-
-if $stage_manifest; then
-  if ! $scoped_mode; then
-    git -C "$TARGET_DIR" add "$manifest"
-  else
-    # Stage the indexed manifest plus only this operation's mappings. Keep
-    # unrelated working edits out of the index, and use the same canonical
-    # name ordering as the working manifest.
-    awk -F '\t' -v OFS='\t' -v renamed="$renamed" '
-      FILENAME == renamed {
-        target_ids[$2] = 1
-        target_names[$1] = 1
-        rows[++count] = $2 FS $1
-        next
-      }
-      !(($1 in target_ids) || ($2 in target_names)) { print }
-      END {
-        for (i = 1; i <= count; i++) print rows[i]
-      }
-    ' "$renamed" "$indexed_manifest" \
-      | sort -t$'\t' -k2 > "$staged_manifest"
-    manifest_blob=$(git -C "$TARGET_DIR" hash-object -w \
-      --path="$notes_dir/.manifest" "$staged_manifest")
-    git -C "$TARGET_DIR" update-index --add --cacheinfo \
-      100644 "$manifest_blob" "$notes_dir/.manifest"
-  fi
-fi
-
-echo ""
-echo "Manifest written: $manifest"
-echo "Obfuscated $new_count file(s)."
+scope=full
+[ ${#files[@]} -gt 0 ] && scope=scoped
+obfuscate_and_stage "$TARGET_DIR" "$notes_dir" "$plan" "$scope"

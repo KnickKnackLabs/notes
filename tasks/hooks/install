@@ -20,10 +20,7 @@ fi
 
 confirm_destructive "notes hooks install will install pre-commit, post-commit, post-merge, post-checkout hooks and a manifest merge driver for $notes_dir/. Continue?"
 
-install_encryption_hook
-install_obfuscation_hook "$notes_dir"
-install_double_tracking_hook "$notes_dir"
-install_deobfuscation_hook "$notes_dir"
+install_notes_hooks "$notes_dir"
 install_manifest_merge_driver "$notes_dir"
 
 echo "Installed hooks:"

@@ -5,24 +5,12 @@
 # excluded locally, so pre-scanning for obfuscated filenames is the wrong gate.
 set -eo pipefail
 
-NOTES_ROOT="__NOTES_DIR__"
-NOTES_TOOL_ROOT="__NOTES_TOOL_ROOT__"
-MISE_BIN="__MISE_BIN__"
-
-run_notes() {
-  local repo_root
-  repo_root="$(git rev-parse --show-toplevel)"
-  export NOTES_CALLER_PWD="$repo_root"
-  (cd "$NOTES_TOOL_ROOT" && "$MISE_BIN" run -q "$@")
-}
+NOTES_ROOT=__NOTES_DIR__
+source "$(dirname "${BASH_SOURCE[0]}")/../notes/names.sh"
 
 if [ -f "$NOTES_ROOT/.manifest" ]; then
-  # Run the notes package version that installed this hook, not whichever
-  # `notes` command happens to appear first on PATH. Suppress stdout (rename
-  # output) but let stderr through so dirty-readable refusals and hard failures
-  # are visible to the user/agent. ORIG_HEAD lets deobfuscate prove a missing
-  # state-row readable is clean stale pre-merge content before refreshing it.
-  if NOTES_DEOBFUSCATE_BASE_REF=ORIG_HEAD run_notes names:deobfuscate >/dev/null; then
+  # ORIG_HEAD identifies clean pre-merge content when a state row is missing.
+  if NOTES_DEOBFUSCATE_BASE_REF=ORIG_HEAD deobfuscate_notes "$PWD/$NOTES_ROOT" false >/dev/null; then
     :
   else
     rc=$?

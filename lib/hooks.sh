@@ -1,30 +1,15 @@
 #!/usr/bin/env bash
-# hooks.sh — Git hook installation helpers
+# Git hook installation and readiness checks.
 
 HOOKS_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-HOOKS_REPO_DIR="$(cd "$HOOKS_LIB_DIR/.." && pwd)"
-HOOKS_DIR="$HOOKS_REPO_DIR/hooks"
-
-_hook_template_value() {
-  printf '%s' "$1" | sed 's/[&|\\]/\\&/g'
-}
+HOOKS_DIR="$HOOKS_LIB_DIR/../hooks"
+HOOK_LIBRARIES=(common.sh readable-state.sh encryption.sh names.sh obfuscate.sh suppress.sh)
 
 _render_notes_hook_template() {
-  local template="${1:?usage: _render_notes_hook_template <template> <notes-dir> [mise-bin]}"
-  local notes_dir="${2:?usage: _render_notes_hook_template <template> <notes-dir> [mise-bin]}"
-  local mise_bin="${3:-}"
-  if [ -z "$mise_bin" ]; then
-    mise_bin=$(command -v mise) || {
-      echo "Error: mise not found; cannot install notes hooks" >&2
-      return 1
-    }
-  fi
-
-  sed \
-    -e "s|__NOTES_DIR__|$(_hook_template_value "$notes_dir")|g" \
-    -e "s|__NOTES_TOOL_ROOT__|$(_hook_template_value "$HOOKS_REPO_DIR")|g" \
-    -e "s|__MISE_BIN__|$(_hook_template_value "$mise_bin")|g" \
-    "$template"
+  local template="$1" notes_dir="$2" quoted_dir
+  # Quote first for the Bash assignment, then for the sed replacement.
+  quoted_dir=$(printf '%q' "$notes_dir" | sed 's/[&|\\]/\\&/g') || return 1
+  sed "s|__NOTES_DIR__|$quoted_dir|g" "$template"
 }
 
 _active_git_hooks_dir() {
@@ -37,108 +22,57 @@ _active_git_hooks_dir() {
   esac
 }
 
-# Ensure the exact Notes dispatcher is installed in Git's active hooks path.
-# Usage: ensure_hook_dispatcher <pre-commit|post-commit|post-merge|post-checkout>
-ensure_hook_dispatcher() {
-  local hook_type="${1:?usage: ensure_hook_dispatcher <pre-commit|post-commit|post-merge|post-checkout>}"
-  local hooks_dir
-  hooks_dir=$(_active_git_hooks_dir) || return 1
-  local dispatcher="$hooks_dir/$hook_type"
+# Publish complete files in the active hooks directory. Reinstalling from a
+# different account must not require chmod on the first installer's files.
+install_notes_hooks() (
+  set -euo pipefail
+  local notes_dir="${1:-notes}" hooks_dir staging library hook fragment
+  hooks_dir=$(_active_git_hooks_dir)
+  mkdir -p "$hooks_dir/notes"
+  staging=$(mktemp -d "$hooks_dir/.notes-install.XXXXXX")
+  trap 'rm -rf "$staging"' EXIT
 
-  mkdir -p "$hooks_dir/${hook_type}.d"
+  for library in "${HOOK_LIBRARIES[@]}"; do
+    cp "$HOOKS_LIB_DIR/$library" "$staging/$library"
+  done
+  chmod 644 "$staging"/*.sh
+  mv -f "$staging"/*.sh "$hooks_dir/notes/"
 
-  if ! cmp -s "$HOOKS_DIR/dispatcher" "$dispatcher"; then
-    cp "$HOOKS_DIR/dispatcher" "$dispatcher"
-    chmod +x "$dispatcher"
-  fi
-}
+  for hook in pre-commit post-commit post-merge post-checkout; do
+    mkdir -p "$hooks_dir/$hook.d"
+    cp "$HOOKS_DIR/dispatcher" "$staging/$hook"
+    chmod 755 "$staging/$hook"
+    mv -f "$staging/$hook" "$hooks_dir/$hook"
+  done
 
-# Install the encryption pre-commit check.
-# Render the source package path so the hook uses the exact Notes version that
-# installed it rather than whichever `notes` command appears first on PATH.
-install_encryption_hook() {
-  ensure_hook_dispatcher pre-commit
-  local hooks_dir
-  hooks_dir=$(_active_git_hooks_dir) || return 1
-  local target="$hooks_dir/pre-commit.d/encryption"
-  _render_notes_hook_template "$HOOKS_DIR/encryption.template" "." > "$target"
-  chmod +x "$target"
-}
+  for fragment in encryption obfuscation verify-double-tracking; do
+    _render_notes_hook_template "$HOOKS_DIR/$fragment.template" "$notes_dir" > "$staging/$fragment"
+    chmod 755 "$staging/$fragment"
+    mv -f "$staging/$fragment" "$hooks_dir/pre-commit.d/$fragment"
+  done
 
-# Install the obfuscation pre-commit check.
-# Bakes in the notes directory path from the template.
-install_obfuscation_hook() {
-  local notes_dir="${1:-notes}"
-  ensure_hook_dispatcher pre-commit
-  local hooks_dir
-  hooks_dir=$(_active_git_hooks_dir) || return 1
-  local target="$hooks_dir/pre-commit.d/obfuscation"
-  _render_notes_hook_template "$HOOKS_DIR/obfuscation.template" "$notes_dir" > "$target"
-  chmod +x "$target"
-}
-
-# Install the double-tracking pre-commit guard.
-# Refuses commits while a readable note and its obfuscated counterpart are
-# both tracked in the index. See KnickKnackLabs/notes#51.
-install_double_tracking_hook() {
-  local notes_dir="${1:-notes}"
-  ensure_hook_dispatcher pre-commit
-  local hooks_dir
-  hooks_dir=$(_active_git_hooks_dir) || return 1
-  # Name sorts after `obfuscation` so the auto-obfuscation hook can fix a
-  # naively-staged readable before this guard runs.
-  local target="$hooks_dir/pre-commit.d/verify-double-tracking"
-  _render_notes_hook_template "$HOOKS_DIR/verify-double-tracking.template" "$notes_dir" > "$target"
-  chmod +x "$target"
-}
-
-_installed_hook_matches() {
-  local template="${1:?usage: _installed_hook_matches <template> <notes-dir> <installed-hook> [mise-bin]}"
-  local notes_dir="${2:?usage: _installed_hook_matches <template> <notes-dir> <installed-hook> [mise-bin]}"
-  local installed="${3:?usage: _installed_hook_matches <template> <notes-dir> <installed-hook> [mise-bin]}"
-  local mise_bin="${4:-}"
-  local expected
-
-  [ -x "$installed" ] || return 1
-  expected=$(mktemp) || return 1
-  if ! _render_notes_hook_template \
-    "$template" "$notes_dir" "$mise_bin" > "$expected"; then
-    rm -f "$expected"
-    return 1
-  fi
-  if cmp -s "$expected" "$installed"; then
-    rm -f "$expected"
-    return 0
-  fi
-  rm -f "$expected"
-  return 1
-}
+  for hook in post-commit post-merge post-checkout; do
+    _render_notes_hook_template "$HOOKS_DIR/$hook-deobfuscate.template" "$notes_dir" > "$staging/deobfuscation"
+    chmod 755 "$staging/deobfuscation"
+    mv -f "$staging/deobfuscation" "$hooks_dir/$hook.d/deobfuscation"
+  done
+)
 
 required_pre_commit_hooks_ready() {
-  local notes_dir="${1:-notes}"
-  local hooks_dir
+  local notes_dir="${1:-notes}" hooks_dir library fragment installed
   hooks_dir=$(_active_git_hooks_dir) || return 1
-  local dispatcher="$hooks_dir/pre-commit"
-  local fragments="$hooks_dir/pre-commit.d"
-  local obfuscation_hook="$fragments/obfuscation"
-  local installed_mise_bin
+  [ -x "$hooks_dir/pre-commit" ] || return 1
+  cmp -s "$HOOKS_DIR/dispatcher" "$hooks_dir/pre-commit" || return 1
 
-  [ -x "$dispatcher" ] || return 1
-  cmp -s "$HOOKS_DIR/dispatcher" "$dispatcher" || return 1
-  [ -x "$obfuscation_hook" ] || return 1
-  installed_mise_bin=$(sed -n 's/^MISE_BIN="\(.*\)"$/\1/p' \
-    "$obfuscation_hook")
-  [ -n "$installed_mise_bin" ] || return 1
-  [ -x "$installed_mise_bin" ] || return 1
-  _installed_hook_matches \
-    "$HOOKS_DIR/encryption.template" "." "$fragments/encryption" \
-    "$installed_mise_bin" || return 1
-  _installed_hook_matches \
-    "$HOOKS_DIR/obfuscation.template" "$notes_dir" "$obfuscation_hook" \
-    "$installed_mise_bin" || return 1
-  _installed_hook_matches \
-    "$HOOKS_DIR/verify-double-tracking.template" "$notes_dir" \
-    "$fragments/verify-double-tracking" "$installed_mise_bin" || return 1
+  for library in "${HOOK_LIBRARIES[@]}"; do
+    cmp -s "$HOOKS_LIB_DIR/$library" "$hooks_dir/notes/$library" || return 1
+  done
+  for fragment in encryption obfuscation verify-double-tracking; do
+    installed="$hooks_dir/pre-commit.d/$fragment"
+    [ -x "$installed" ] || return 1
+    _render_notes_hook_template "$HOOKS_DIR/$fragment.template" "$notes_dir" \
+      | cmp -s - "$installed" || return 1
+  done
 }
 
 # Install the manifest merge driver.
@@ -157,35 +91,4 @@ install_manifest_merge_driver() {
   if ! grep -qF "$pattern" "$gitattributes" 2>/dev/null; then
     echo "$pattern" >> "$gitattributes"
   fi
-}
-
-# Install deobfuscation hooks.
-# After a commit obfuscates filenames, post-commit restores readable names.
-# After a merge/pull updates obfuscated files, post-merge refreshes readable names.
-# After a branch checkout changes the manifest, post-checkout reconciles stale names.
-install_deobfuscation_hook() {
-  local notes_dir="${1:-notes}"
-  local hooks_dir
-  hooks_dir=$(_active_git_hooks_dir) || return 1
-  local commit_template="$HOOKS_DIR/post-commit-deobfuscate.template"
-  local merge_template="$HOOKS_DIR/post-merge-deobfuscate.template"
-  local checkout_template="$HOOKS_DIR/post-checkout-deobfuscate.template"
-
-  # Install for post-commit (deobfuscate after committing)
-  ensure_hook_dispatcher post-commit
-  local target="$hooks_dir/post-commit.d/deobfuscation"
-  _render_notes_hook_template "$commit_template" "$notes_dir" > "$target"
-  chmod +x "$target"
-
-  # Install for post-merge (deobfuscate after pulling)
-  ensure_hook_dispatcher post-merge
-  local merge_target="$hooks_dir/post-merge.d/deobfuscation"
-  _render_notes_hook_template "$merge_template" "$notes_dir" > "$merge_target"
-  chmod +x "$merge_target"
-
-  # Install for post-checkout (deobfuscate after branch checkout)
-  ensure_hook_dispatcher post-checkout
-  local checkout_target="$hooks_dir/post-checkout.d/deobfuscation"
-  _render_notes_hook_template "$checkout_template" "$notes_dir" > "$checkout_target"
-  chmod +x "$checkout_target"
 }

@@ -7,8 +7,7 @@
 # commit. See KnickKnackLabs/notes#49.
 set -eo pipefail
 
-NOTES_TOOL_ROOT="__NOTES_TOOL_ROOT__"
-source "$NOTES_TOOL_ROOT/lib/encryption.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/../notes/encryption.sh"
 
 if ! command -v git-crypt &>/dev/null; then
   echo "WARNING: git-crypt not found — skipping encryption check" >&2

@@ -39,7 +39,8 @@ add_clean_numbered_notes() {
 
   rename_to_obfuscated "$NOTES_CALLER_PWD/notes" > /dev/null
   git -C "$NOTES_CALLER_PWD" add -A
-  git -C "$NOTES_CALLER_PWD" commit -q -m "add many notes"
+  # Restore explicitly below, without post-commit recording modern state.
+  git -C "$NOTES_CALLER_PWD" -c core.hooksPath=/dev/null commit -q -m "add many notes"
   rename_to_readable "$NOTES_CALLER_PWD/notes" > /dev/null
   set_status_suppression "$NOTES_CALLER_PWD/notes"
 }
@@ -102,7 +103,7 @@ BASH
   git -C "$NOTES_CALLER_PWD" config filter.notes-test.required true
   printf 'notes/** filter=notes-test\n' > "$NOTES_CALLER_PWD/.gitattributes"
   git -C "$NOTES_CALLER_PWD" add .gitattributes
-  git -C "$NOTES_CALLER_PWD" commit -q -m "add counting clean filter"
+  git -C "$NOTES_CALLER_PWD" -c core.hooksPath=/dev/null commit -q -m "add counting clean filter"
 }
 
 clean_filter_call_count() {
@@ -135,7 +136,8 @@ delete_manifest_entry_from_head() {
   awk -F '\t' -v path="$relpath" '$2 != path { print }' "$MANIFEST" > "$MANIFEST.tmp"
   mv "$MANIFEST.tmp" "$MANIFEST"
   git -C "$NOTES_CALLER_PWD" add notes/.manifest
-  git -C "$NOTES_CALLER_PWD" commit -q -m "delete $relpath"
+  # Leave the stale readable in place for the command under test.
+  git -C "$NOTES_CALLER_PWD" -c core.hooksPath=/dev/null commit -q -m "delete $relpath"
 
   printf '%s' "$id"
 }
@@ -149,7 +151,7 @@ rename_manifest_entry_in_head() {
   awk -F '\t' -v old="$old_relpath" -v new="$new_relpath" 'BEGIN { OFS="\t" } $2 == old { $2 = new } { print }' "$MANIFEST" > "$MANIFEST.tmp"
   mv "$MANIFEST.tmp" "$MANIFEST"
   git -C "$NOTES_CALLER_PWD" add notes/.manifest
-  git -C "$NOTES_CALLER_PWD" commit -q -m "rename $old_relpath"
+  git -C "$NOTES_CALLER_PWD" -c core.hooksPath=/dev/null commit -q -m "rename $old_relpath"
 
   printf '%s' "$id"
 }

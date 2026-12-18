@@ -216,11 +216,7 @@ HOOK
 # ── full lifecycle ────────────────────────────────────────────
 
 @test "full cycle: edit → stage → commit → clean status" {
-  source "$REPO_DIR/lib/hooks.sh"
-  install_encryption_hook
-  install_obfuscation_hook
-  install_double_tracking_hook
-  install_deobfuscation_hook
+  install_notes_hooks
 
   # Verify clean status before edit
   run git -C "$NOTES_CALLER_PWD" status --porcelain

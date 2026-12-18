@@ -4,19 +4,11 @@
 # users by running only for branch checkouts (third hook arg = 1).
 set -eo pipefail
 
-NOTES_ROOT="__NOTES_DIR__"
-NOTES_TOOL_ROOT="__NOTES_TOOL_ROOT__"
-MISE_BIN="__MISE_BIN__"
+NOTES_ROOT=__NOTES_DIR__
+source "$(dirname "${BASH_SOURCE[0]}")/../notes/names.sh"
 
 OLD_REF="${1:-}"
 CHECKOUT_TYPE="${3:-}"
-
-run_notes() {
-  local repo_root
-  repo_root="$(git rev-parse --show-toplevel)"
-  export NOTES_CALLER_PWD="$repo_root"
-  (cd "$NOTES_TOOL_ROOT" && "$MISE_BIN" run -q "$@")
-}
 
 has_deobfuscated_readable_state() {
   local repo_root exclude_file id relpath
@@ -38,7 +30,7 @@ has_deobfuscated_readable_state() {
 if [ "$CHECKOUT_TYPE" = "1" ] && [ -f "$NOTES_ROOT/.manifest" ] && has_deobfuscated_readable_state; then
   # OLD_REF lets deobfuscate prove a missing state-row readable is clean stale
   # pre-checkout content before refreshing it.
-  if NOTES_DEOBFUSCATE_BASE_REF="$OLD_REF" run_notes names:deobfuscate >/dev/null; then
+  if NOTES_DEOBFUSCATE_BASE_REF="$OLD_REF" deobfuscate_notes "$PWD/$NOTES_ROOT" false >/dev/null; then
     :
   else
     rc=$?

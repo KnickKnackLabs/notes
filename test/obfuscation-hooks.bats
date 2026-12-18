@@ -68,10 +68,7 @@ setup() {
   grep -q "Generic hook dispatcher" "$NOTES_CALLER_PWD/.git/hooks/pre-commit"
   [ -x "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/encryption" ]
   grep -q "git-crypt" "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/encryption"
-  grep -qF "NOTES_TOOL_ROOT=\"$REPO_DIR\"" \
-    "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/encryption"
-  grep -qF 'source "$NOTES_TOOL_ROOT/lib/encryption.sh"' \
-    "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/encryption"
+  cmp "$REPO_DIR/lib/encryption.sh" "$NOTES_CALLER_PWD/.git/hooks/notes/encryption.sh"
   [ -x "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/obfuscation" ]
   grep -q "manifest" "$NOTES_CALLER_PWD/.git/hooks/pre-commit.d/obfuscation"
 }
@@ -243,7 +240,7 @@ SH
     _ "$NOTES_CALLER_PWD"
 
   [ "$status" -eq 1 ]
-  [[ "$output" == *"left staged non-obfuscated filenames"* ]]
+  [[ "$output" == *"note not found"* ]]
   [[ "$output" == *"notes/index-only.md"* ]]
 }
 
@@ -346,32 +343,38 @@ SH
   [[ "$output" != *"notes/alpha.md"* ]]
 }
 
-@test "installed hooks run notes from installer, not PATH" {
-  notes names:obfuscate
-  git -C "$NOTES_CALLER_PWD" add -A
-  git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "obfuscated"
+@test "hooks round-trip a custom directory without the installer, notes or mise" {
+  local repo="$NOTES_CALLER_PWD" package="$BATS_TEST_TMPDIR/installer"
+  local fake_bin="$BATS_TEST_TMPDIR/fake-bin" id
+  git -C "$repo" config core.hooksPath '.active hooks'
+  mkdir -p "$package" "$fake_bin" "$repo/private"
+  touch "$repo/private/.manifest"
 
-  notes names:deobfuscate
-  notes hooks:install --yes
-  git -C "$NOTES_CALLER_PWD" add .gitattributes
-  git -C "$NOTES_CALLER_PWD" commit -q --no-verify -m "install hook attributes"
+  # Only the disposable installer goes away. Other tests share REPO_DIR.
+  cp -R "$REPO_DIR/lib" "$REPO_DIR/hooks" "$package/"
+  (
+    source "$package/lib/hooks.sh"
+    TARGET_DIR="$repo" install_notes_hooks private
+  )
+  mv "$package" "$package.retired"
+  for tool in notes mise; do
+    printf '#!/usr/bin/env bash\necho "unexpected CLI: $0" >&2\nexit 99\n' > "$fake_bin/$tool"
+    chmod +x "$fake_bin/$tool"
+  done
 
-  local fake_bin
-  fake_bin="$BATS_TEST_TMPDIR/fake-bin"
-  mkdir -p "$fake_bin"
-  cat > "$fake_bin/notes" <<'EOT'
-#!/usr/bin/env bash
-echo "fake notes invoked: $*" >&2
-exit 99
-EOT
-  chmod +x "$fake_bin/notes"
-
-  echo "change" >> "$NOTES_CALLER_PWD/notes/alpha.md"
-  git -C "$NOTES_CALLER_PWD" add -f notes/alpha.md
-
-  run bash -c 'unset -f notes; PATH="$1:$PATH" git -C "$2" commit -m "edit alpha"' _ "$fake_bin" "$NOTES_CALLER_PWD"
+  echo 'change' > "$repo/private/café notes.md"
+  git -C "$repo" add private
+  run bash -c 'unset -f notes; PATH="$1:$PATH" git -C "$2" commit -m "new note"' _ "$fake_bin" "$repo"
   [ "$status" -eq 0 ]
-  [[ "$output" != *"fake notes invoked"* ]]
+  [[ "$output" != *"unexpected CLI"* ]]
+  id=$(manifest_id_for_name "$repo/private/.manifest" 'café notes.md')
+  [ -n "$id" ]
+  [ "$(git -C "$repo" show "HEAD:private/$id")" = change ]
+  run git -C "$repo" ls-tree --name-only HEAD -- 'private/café notes.md'
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ "$(< "$repo/private/café notes.md")" = change ]
+  [ ! -e "$repo/private/$id" ]
 }
 
 

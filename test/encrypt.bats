@@ -210,10 +210,7 @@ SH
   # Individual hooks
   [ -x "$TARGET_DIR/.git/hooks/pre-commit.d/encryption" ]
   grep -q "git-crypt" "$TARGET_DIR/.git/hooks/pre-commit.d/encryption"
-  grep -qF "NOTES_TOOL_ROOT=\"$REPO_DIR\"" \
-    "$TARGET_DIR/.git/hooks/pre-commit.d/encryption"
-  grep -qF 'source "$NOTES_TOOL_ROOT/lib/encryption.sh"' \
-    "$TARGET_DIR/.git/hooks/pre-commit.d/encryption"
+  cmp "$REPO_DIR/lib/encryption.sh" "$TARGET_DIR/.git/hooks/notes/encryption.sh"
   [ -x "$TARGET_DIR/.git/hooks/pre-commit.d/obfuscation" ]
   grep -q "manifest" "$TARGET_DIR/.git/hooks/pre-commit.d/obfuscation"
 }
