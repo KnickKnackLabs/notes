@@ -58,7 +58,7 @@ obfuscate_and_stage() (
         [ "$kind" = known ] && known_ids+=("$id")
       done < "$plan"
       if [ ${#known_ids[@]} -gt 0 ]; then
-        clear_status_suppression "$abs_notes_dir" "${known_ids[@]}"
+        clear_status_suppression "$abs_notes_dir" ${known_ids[@]+"${known_ids[@]}"}
       fi
       ;;
     full) clear_status_suppression "$abs_notes_dir" ;;
@@ -80,8 +80,9 @@ obfuscate_and_stage() (
     echo "  $relpath → $id"
   done < "$renamed"
 
-  git -C "$repo" add --sparse -- "${obfuscated_paths[@]}"
-  git -C "$repo" rm --cached --quiet --ignore-unmatch -- "${readable_paths[@]}"
+  git -C "$repo" add --sparse -- ${obfuscated_paths[@]+"${obfuscated_paths[@]}"}
+  git -C "$repo" rm --cached --quiet --ignore-unmatch -- \
+    ${readable_paths[@]+"${readable_paths[@]}"}
   if $scoped; then
     _stage_scoped_manifest "$repo" "$notes_dir/.manifest" "$renamed" "$workspace"
   else
@@ -148,11 +149,11 @@ deobfuscate_notes() {
     rebuild_status_suppression "$abs_notes_dir" \
       || echo "Warning: failed to rebuild status suppression" >&2
   elif [ "$restored" -gt 0 ]; then
-    set_status_suppression "$abs_notes_dir" "${restored_ids[@]}" \
+    set_status_suppression "$abs_notes_dir" ${restored_ids[@]+"${restored_ids[@]}"} \
       || echo "Warning: failed to update status suppression" >&2
   fi
   if [ "$restored" -gt 0 ]; then
-    _record_deobfuscation_base_hashes "$abs_notes_dir" "${restored_ids[@]}" \
+    _record_deobfuscation_base_hashes "$abs_notes_dir" ${restored_ids[@]+"${restored_ids[@]}"} \
       || echo "Warning: failed to record deobfuscation base hashes" >&2
   fi
 

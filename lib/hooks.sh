@@ -32,7 +32,7 @@ install_notes_hooks() (
   staging=$(mktemp -d "$hooks_dir/.notes-install.XXXXXX")
   trap 'rm -rf "$staging"' EXIT
 
-  for library in "${HOOK_LIBRARIES[@]}"; do
+  for library in ${HOOK_LIBRARIES[@]+"${HOOK_LIBRARIES[@]}"}; do
     cp "$HOOKS_LIB_DIR/$library" "$staging/$library"
   done
   chmod 644 "$staging"/*.sh
@@ -64,7 +64,7 @@ required_pre_commit_hooks_ready() {
   [ -x "$hooks_dir/pre-commit" ] || return 1
   cmp -s "$HOOKS_DIR/dispatcher" "$hooks_dir/pre-commit" || return 1
 
-  for library in "${HOOK_LIBRARIES[@]}"; do
+  for library in ${HOOK_LIBRARIES[@]+"${HOOK_LIBRARIES[@]}"}; do
     cmp -s "$HOOKS_LIB_DIR/$library" "$hooks_dir/notes/$library" || return 1
   done
   for fragment in encryption obfuscation verify-double-tracking; do

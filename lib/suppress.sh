@@ -389,10 +389,11 @@ detect_stale_readable_notes() {
     ' "$state" | sort -u > "$state_hashes"
   fi
 
-  while IFS= read -r relpath; do
-    [ -n "$relpath" ] || continue
-    printf '%s\t\n' "$relpath" >> "$candidates"
-  done < <(_managed_exclude_readable_relpaths "$abs_notes_dir")
+  # Exclude entries supply just the path, without a recorded hash.
+  if ! _managed_exclude_readable_relpaths "$abs_notes_dir" >> "$candidates"; then
+    rm -rf "$tmp_dir"
+    return 1
+  fi
 
   if [ ! -s "$candidates" ]; then
     rm -rf "$tmp_dir"

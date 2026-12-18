@@ -12,13 +12,8 @@ setup_suite() {
 
   # Agent sessions inject signing policy while clean CI has no author identity.
   # Give every fixture one deterministic unsigned command-scope identity.
-  local name _value
   unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS
-  while IFS='=' read -r name _value; do
-    case "$name" in
-      GIT_CONFIG_KEY_*|GIT_CONFIG_VALUE_*) unset "$name" ;;
-    esac
-  done < <(env)
+  unset "${!GIT_CONFIG_KEY_@}" "${!GIT_CONFIG_VALUE_@}"
 
   export GIT_CONFIG_COUNT=4
   export GIT_CONFIG_KEY_0=commit.gpgsign

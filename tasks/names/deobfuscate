@@ -38,7 +38,7 @@ fi
 
 if [ "${usage_dry_run:-}" = "true" ]; then
   if [ ${#ids[@]} -gt 0 ]; then
-    for id in "${ids[@]}"; do
+    for id in ${ids[@]+"${ids[@]}"}; do
       relpath=$(manifest_name_for_id "$manifest" "$id")
       if [ -z "$relpath" ]; then
         echo "Warning: unknown ID '$id', skipping" >&2
