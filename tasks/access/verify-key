@@ -15,4 +15,4 @@ if [ -n "${usage_key_file:-}" ]; then
   args+=(--key-file "$usage_key_file")
 fi
 
-rudi user verify "${args[@]}"
+rudi user verify ${args[@]+"${args[@]}"}
