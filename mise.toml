@@ -24,7 +24,7 @@ uv = "0.11.19"
 # Knick Knack Labs
 "shiv:codebase" = "0.4"
 "shiv:readme" = "0.3"
-"shiv:rudi" = "0.5"
+"shiv:rudi" = "0.6"
 
 [_.codebase]
 name = "notes"

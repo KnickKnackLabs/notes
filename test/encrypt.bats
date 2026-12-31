@@ -26,8 +26,9 @@ case "${1:-}" in
     fi
     touch "$RUDI_CALLER_PWD/.unlock-ran-clean"
     ;;
-  assign)
-    printf '%-40s filter=git-crypt diff=git-crypt\n' "$2" \
+  key)
+    [ "${2:-}" = assign ] && [ "$#" -eq 3 ] || exit 99
+    printf '%-40s filter=git-crypt diff=git-crypt\n' "$3" \
       >> "$RUDI_CALLER_PWD/.gitattributes"
     ;;
   *)

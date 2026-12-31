@@ -10,4 +10,4 @@ require_initialized
 require_rudi
 
 cd "$TARGET_DIR"
-rudi add-user "$usage_gpg_key"
+rudi user add "$usage_gpg_key"

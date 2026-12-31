@@ -136,7 +136,7 @@ configure_setup_encrypted_patterns() {
   echo ""
   echo "Configuring encrypted patterns..."
   for pattern in "${missing_patterns[@]}"; do
-    (cd "$repo" && rudi assign "$pattern")
+    (cd "$repo" && rudi key assign "$pattern")
     if ! setup_gitattributes_has_encrypted_pattern "$gitattributes" "$pattern"; then
       # rudi can treat a disabled existing assignment as already configured.
       printf '%-40s filter=git-crypt diff=git-crypt\n' "$pattern" >> "$gitattributes"  # codebase:ignore

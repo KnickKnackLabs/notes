@@ -10,10 +10,9 @@ require_rudi
 
 cd "$TARGET_DIR"
 
-# Build rudi verify args
 args=("$usage_gpg_key")
 if [ -n "${usage_key_file:-}" ]; then
   args+=(--key-file "$usage_key_file")
 fi
 
-rudi verify ${args[@]+"${args[@]}"}
+rudi user verify "${args[@]}"

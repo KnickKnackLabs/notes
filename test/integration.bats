@@ -68,11 +68,12 @@ generate_test_key() {
 # --- lock / unlock round-trip ---
 
 @test "lock and unlock round-trip preserves file content" {
-  notes repo:setup --yes
-
   local fpr
   fpr=$(generate_test_key "$GNUPGHOME")
-  notes access:add-user -- --gpg-key "$fpr"
+  [ -n "$fpr" ]
+
+  notes repo:setup --yes --gpg-key "$fpr"
+  [ -f "$TARGET_DIR/.git-crypt/keys/default/0/$fpr.gpg" ]
 
   # Commit a file in the encrypted path
   mkdir -p "$TARGET_DIR/notes"
